@@ -1,6 +1,7 @@
 // Uygulama ayarı. Android uygulaması bu dosyayı da paketler.
-// Oyun sunucusunu internete koyduktan sonra adresini buraya yazın (ör. "https://siyer-uno.onrender.com").
-// Boş bırakılırsa: tarayıcıda sayfanın geldiği sunucu kullanılır; uygulamada Ayarlar'dan girilir.
+// server: uygulamanın çevrimiçi odalar için bağlandığı sunucu (Render).
+// Tarayıcıda açılan sayfa ise hep kendi geldiği sunucuya bağlanır.
+// Oyuncular Ayarlar'dan başka bir adres girerse o kullanılır (ör. okul ağındaki http://192.168.x.x:3000).
 window.SIYER_CONFIG = {
-  server: '',
+  server: 'https://siyer-uno.onrender.com',
 };

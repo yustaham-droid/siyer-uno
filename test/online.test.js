@@ -1,7 +1,9 @@
 // Çok oyunculu uçtan uca test: node test/online.test.js (sunucu localhost:3000'de çalışıyor olmalı)
 const { io } = require('socket.io-client');
 const URL = process.env.URL || 'http://localhost:3000';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Uzak sunucuda gecikme fazla: WAIT=5 gibi bir çarpanla beklemeleri uzat.
+const K = Number(process.env.WAIT || 1);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms * K));
 function client(name) {
   const s = io(URL, { forceNew: true, transports: ['websocket'] });
   const c = { s, name, state: null, errs: [], toasts: [], reveals: [] };

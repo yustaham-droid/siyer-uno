@@ -45,7 +45,8 @@
   const nameOf = (id) => (S.room.members.find((m) => m.id === id) || {}).name || '?';
   const isHost = () => S && S.room.hostId === S.me.id;
   function serverUrl() {
-    const v = localStorage.getItem('siyeruno:server') || (window.SIYER_CONFIG && window.SIYER_CONFIG.server) || (isApp ? '' : location.origin);
+    // Tarayıcıda: sayfanın geldiği sunucu. Uygulamada: config.js'teki sunucu. Ayarlar'dan girilen adres hepsinden önce gelir.
+    const v = localStorage.getItem('siyeruno:server') || (isApp ? (window.SIYER_CONFIG && window.SIYER_CONFIG.server) || '' : location.origin);
     return v.replace(/\/+$/, '');
   }
 
@@ -306,7 +307,7 @@
        <label class="field">Oyun sunucusu (çevrimiçi mod için)
          <input id="sServer" placeholder="https://..." value="${esc(localStorage.getItem('siyeruno:server') || '')}" autocomplete="off" inputmode="url" />
        </label>
-       <p class="muted small">${isApp ? 'Öğretmeninin verdiği adresi yaz.' : 'Boş bırakırsan bu sayfanın sunucusu kullanılır.'}${window.SIYER_CONFIG && window.SIYER_CONFIG.server ? ` Varsayılan: ${esc(window.SIYER_CONFIG.server)}` : ''}</p>
+       <p class="muted small">${isApp ? `Boş bırakırsan ${esc((window.SIYER_CONFIG && window.SIYER_CONFIG.server) || 'varsayılan sunucu')} kullanılır. Okulunuzun kendi sunucusu varsa adresini yaz.` : 'Boş bırakırsan bu sayfanın sunucusu kullanılır.'}</p>
        <div class="row"><button class="btn primary" id="sSave">Kaydet</button></div>`,
       (box, done) => {
         box.querySelector('#sSave').onclick = () => {
