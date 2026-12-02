@@ -1,0 +1,775 @@
+/* Siyer-Uno istemcisi: menü, çevrimdışı bot masası ve çevrimiçi odalar. */
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const { COLOR_TR, BELT_TR, EFFECT_TEXT, buildDeck } = window.SiyerCards;
+  const isApp = location.hostname === 'appassets.androidplatform.net' || location.protocol === 'file:';
+
+  let net = null;          // aktif bağlantı: LocalTable ya da socket.io soketi
+  let mode = null;         // 'local' | 'online' | null
+  let socket = null;       // çevrimiçi soket (bir kez kurulur)
+  let S = null;            // son durum
+  let offset = 0;          // sunucu saati - yerel saat
+  let code = null;
+  let chats = [];
+  let serverModalKey = null;
+  let localModal = null;
+  let screen = 'menu';
+
+  // ---------- yardımcılar ----------
+  function toast(msg, err) {
+    const d = document.createElement('div');
+    d.className = 'toast' + (err ? ' err' : '');
+    d.textContent = msg;
+    $('#toasts').appendChild(d);
+    setTimeout(() => d.remove(), err ? 3500 : 5000);
+  }
+  const now = () => Date.now() + offset;
+  const tokenKey = (c) => 'siyeruno:token:' + c;
+  const getStoredName = () => localStorage.getItem('siyeruno:name') || '';
+  const label = (c) => {
+    if (!c) return '';
+    if (c.kind === 'number') return `${COLOR_TR[c.color]} ${c.value}, ${c.name}`;
+    return c.color ? `${COLOR_TR[c.color]} ${c.name}` : c.name;
+  };
+  function cardHTML(c, extra = '', attrs = '', lazy = false) {
+    const colored = c.color && c.kind !== 'number' ? ` colored c-${c.color}` : '';
+    const tip = label(c) + (EFFECT_TEXT[c.kind] ? '. ' + EFFECT_TEXT[c.kind] : '');
+    return `<div class="card${colored} ${extra}" title="${esc(tip)}" ${attrs}><img src="cards/p${c.img}.webp" alt="${esc(label(c))}"${lazy ? ' loading="lazy"' : ''} /></div>`;
+  }
+  function show(name) {
+    screen = name;
+    for (const s of ['menu', 'online', 'lobby', 'album', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
+  }
+  const myPlayer = () => S && S.game && S.game.players.find((p) => p.id === S.me.id);
+  const nameOf = (id) => (S.room.members.find((m) => m.id === id) || {}).name || '?';
+  const isHost = () => S && S.room.hostId === S.me.id;
+  function serverUrl() {
+    const v = localStorage.getItem('siyeruno:server') || (window.SIYER_CONFIG && window.SIYER_CONFIG.server) || (isApp ? '' : location.origin);
+    return v.replace(/\/+$/, '');
+  }
+
+  // ---------- sahne: yıldızlar ----------
+  (function stars() {
+    const g = document.getElementById('stars');
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let html = '';
+    for (let i = 0; i < 170; i++) {
+      const x = rnd() * 1600, y = rnd() * 520 * rnd() + 10;
+      const r = 0.5 + rnd() * 1.3;
+      const o = 0.3 + rnd() * 0.6;
+      const tw = i % 9 === 0 ? ` class="tw" style="animation-delay:${(rnd() * 5).toFixed(2)}s"` : '';
+      html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="#fff6e0" opacity="${o.toFixed(2)}"${tw}/>`;
+    }
+    g.innerHTML = html;
+  })();
+
+  // ---------- pencereler ----------
+  function openModal(html, { local = false, key = null } = {}) {
+    $('#modalBox').innerHTML = html;
+    $('#modal').classList.remove('hidden');
+    serverModalKey = local ? null : key;
+  }
+  function closeModal() {
+    $('#modal').classList.add('hidden');
+    $('#modalBox').innerHTML = '';
+    serverModalKey = null;
+    if (localModal) {
+      const r = localModal.resolve;
+      localModal = null;
+      r(null);
+    }
+  }
+  function ask(html, bind, { closeLabel = 'Kapat' } = {}) {
+    return new Promise((resolve) => {
+      if (localModal) localModal.resolve(null);
+      localModal = { resolve };
+      openModal(html + (closeLabel ? `<div class="row"><button class="btn small" data-cancel>${closeLabel}</button></div>` : ''), { local: true });
+      let finished = false;
+      const done = (v) => {
+        if (finished) return;
+        finished = true;
+        if (localModal && localModal.resolve !== resolve) return resolve(v);
+        localModal = null;
+        $('#modal').classList.add('hidden');
+        resolve(v);
+        if (S && S.game && screen === 'game') renderServerModals();
+      };
+      localModal.done = done;
+      const c = $('#modalBox').querySelector('[data-cancel]');
+      if (c) c.onclick = () => done(null);
+      bind($('#modalBox'), done);
+    });
+  }
+  const pickColor = () =>
+    ask(
+      `<h3>Renk seç</h3><div class="colors">${['red', 'blue', 'green', 'yellow']
+        .map((c) => `<button style="--c:var(--${c})" data-c="${c}">${COLOR_TR[c]}<small>${BELT_TR[c]}</small></button>`)
+        .join('')}</div>`,
+      (box, done) => box.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => done(b.dataset.c))),
+      { closeLabel: 'Vazgeç' }
+    );
+  const pickTarget = (title) =>
+    ask(
+      `<h3>${esc(title)}</h3><div class="opts">${S.game.players
+        .filter((p) => p.id !== S.me.id)
+        .map((p) => `<button data-t="${p.id}">${esc(p.name)} <span class="hint">${p.count} kart</span></button>`)
+        .join('')}</div>`,
+      (box, done) => box.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => done(b.dataset.t))),
+      { closeLabel: 'Vazgeç' }
+    );
+  const confirmBox = (title, text, yes) =>
+    ask(
+      `<h3>${esc(title)}</h3><p class="muted">${esc(text)}</p><div class="row"><button class="btn primary" data-yes>${esc(yes)}</button></div>`,
+      (box, done) => (box.querySelector('[data-yes]').onclick = () => done(true)),
+      { closeLabel: 'Vazgeç' }
+    );
+  const bridgeDialog = (card) =>
+    ask(
+      `<h3>Siyer Köprüsü</h3>
+       <p class="muted">Açık Yol'da <b>${esc(label(S.game.top))}</b> var. Sen <b>${esc(label(card))}</b> oynayacaksın. İkisini bir cümleyle bağla.</p>
+       <div class="opts" id="btypes">
+         <button data-k="chrono">Kronoloji <span class="hint">“Bundan sonra şu olay yaşandı.”</span></button>
+         <button data-k="cause">Sebep-sonuç <span class="hint">“Bu olay şunun yaşanmasına yol açtı.”</span></button>
+         <button data-k="common">Ortak kişi ya da mekân <span class="hint">“İkisi de aynı kişiyle/yerle ilgili.”</span></button>
+       </div>
+       <p><textarea id="btext" maxlength="240" placeholder="ör. Fil Vakası'nın yaşandığı yıl Peygamberimiz Mekke'de doğdu."></textarea></p>
+       <div class="row"><button class="btn primary" id="bsend">Köprüyü kur, kartı oyna</button></div>
+       <p class="muted small">Diğerlerinin “Senet göster!” demek için 8 saniyesi var. Köprü geçersiz sayılırsa kartın eline döner ve 2 kart çekersin.</p>`,
+      (box, done) => {
+        let k = null;
+        box.querySelectorAll('[data-k]').forEach(
+          (b) =>
+            (b.onclick = () => {
+              k = b.dataset.k;
+              box.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('sel', x === b));
+            })
+        );
+        box.querySelector('#bsend').onclick = () => {
+          const text = box.querySelector('#btext').value.trim();
+          if (!k) return toast('Köprü türünü seç.', true);
+          if (text.length < 8) return toast('Köprü cümlesi çok kısa.', true);
+          done({ type: k, text });
+        };
+      },
+      { closeLabel: 'Vazgeç' }
+    );
+
+  async function optsFor(card) {
+    const o = {};
+    if (['wild', 'plus4', 'mekke'].includes(card.kind)) {
+      o.color = await pickColor();
+      if (!o.color) return null;
+    }
+    if (card.kind === 'elemin' || card.kind === 'kervan') {
+      o.target = await pickTarget(card.kind === 'elemin' ? 'Kimin eline bakacaksın?' : 'Kiminle kart takas edeceksin?');
+      if (!o.target) return null;
+    }
+    return o;
+  }
+
+  // ---------- bağlantılar ----------
+  function bindCommon(n) {
+    n.on('state', onState);
+    n.on('err', (m) => toast(m, true));
+    n.on('toast', (m) => toast(m));
+    n.on('reveal', ({ name, cards }) => {
+      ask(`<h3>${esc(name)} adlı oyuncunun eli</h3><p class="muted small">El-Emin Mührü. Pencere 10 saniye sonra kapanır.</p><div class="cards-row">${cards.map((c) => cardHTML(c)).join('')}</div>`, (box, done) => setTimeout(() => done(null), 10000));
+    });
+    n.on('chat', (m) => {
+      chats.push(m);
+      if (chats.length > 60) chats.shift();
+      if (S && S.game && screen === 'game') renderLog();
+    });
+  }
+  function leaveTable() {
+    if (mode === 'local' && net) net.close();
+    if (mode === 'online' && socket) socket.emit('leave');
+    if (code) localStorage.removeItem(tokenKey(code));
+    mode = null;
+    net = null;
+    S = null;
+    code = null;
+    chats = [];
+    closeModal();
+    $('#bridgeBanner').classList.add('hidden');
+    if (!isApp) history.replaceState(null, '', location.pathname);
+    show('menu');
+  }
+  function startLocal({ bots, bonus, speed }) {
+    if (mode === 'online' && socket) socket.emit('leave');
+    if (net && mode === 'local') net.close();
+    chats = [];
+    mode = 'local';
+    net = new window.LocalTable({ name: getStoredName() || 'Sen', bots, bonus, speed });
+    bindCommon(net);
+    net.on('exit', leaveTable);
+  }
+  function ensureSocket() {
+    const url = serverUrl();
+    if (!url) {
+      toast('Çevrimiçi oyun için Ayarlar’dan sunucu adresini gir.', true);
+      openSettings();
+      return null;
+    }
+    if (socket && socket.io.uri.replace(/\/+$/, '') === url) return socket;
+    if (socket) socket.disconnect();
+    socket = io(url, { transports: ['websocket', 'polling'] });
+    bindCommon(socket);
+    let warned = false;
+    socket.on('connect', () => {
+      if (warned && mode === 'online') toast('Sunucuya bağlanıldı.');
+      warned = false;
+      if (mode === 'online' && code && localStorage.getItem(tokenKey(code))) {
+        socket.emit('join', { code, name: getStoredName() || 'Oyuncu', token: localStorage.getItem(tokenKey(code)) });
+      }
+    });
+    socket.on('connect_error', () => {
+      // Ücretsiz sunucular uykudan uyanırken bir dakika kadar cevap vermez; tek bir kez haber ver.
+      if (mode === 'online' && !warned) {
+        warned = true;
+        toast('Sunucuya bağlanılıyor. Sunucu uykudaysa uyanması bir dakika kadar sürebilir.');
+      }
+    });
+    socket.on('disconnect', () => mode === 'online' && toast('Bağlantı koptu. Yeniden bağlanıyor.', true));
+    socket.on('joined', ({ code: c, token }) => {
+      code = c;
+      localStorage.setItem(tokenKey(c), token);
+      if (!isApp) history.replaceState(null, '', '?oda=' + c);
+    });
+    socket.on('kicked', () => {
+      toast('Odadan çıkarıldın.', true);
+      leaveTable();
+    });
+    return socket;
+  }
+  const act = (a) => net && net.emit('act', a);
+  const send = (evt, data) => net && net.emit(evt, data);
+
+  // ---------- ana menü ----------
+  function renderHello() {
+    const n = getStoredName();
+    $('#helloName').textContent = n ? `Oyuncu: ${n}` : '';
+  }
+  renderHello();
+  $('#mPlayBots').onclick = () => {
+    let bots = Number(localStorage.getItem('siyeruno:bots') || 3);
+    ask(
+      `<h3>Botlarla oyna</h3>
+       <label class="field">Adın<input id="bName" maxlength="18" value="${esc(getStoredName())}" placeholder="ör. Yusuf" autocomplete="off" /></label>
+       <p class="muted small" style="margin:14px 0 0">Rakip sayısı</p>
+       <div class="seg" id="bSeg">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${n === bots ? 'sel' : ''}">${n}</button>`).join('')}</div>
+       <div class="settings">
+         <label class="check"><input type="checkbox" id="bBonus" checked /> Bonus kartlar</label>
+         <label class="check"><input type="checkbox" id="bSpeed" /> Hız Modu: her hamleye 10 saniye</label>
+       </div>
+       <div class="row"><button class="btn primary" id="bGo">Masaya otur</button></div>`,
+      (box, done) => {
+        box.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
+          bots = Number(b.dataset.n);
+          box.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('sel', x === b));
+        }));
+        box.querySelector('#bGo').onclick = () => {
+          const nm = box.querySelector('#bName').value.trim();
+          if (nm) localStorage.setItem('siyeruno:name', nm);
+          localStorage.setItem('siyeruno:bots', bots);
+          renderHello();
+          done({ bots, bonus: box.querySelector('#bBonus').checked, speed: box.querySelector('#bSpeed').checked });
+        };
+      },
+      { closeLabel: 'Vazgeç' }
+    ).then((o) => o && startLocal(o));
+  };
+  $('#mOnline').onclick = () => {
+    $('#nameInput').value = getStoredName();
+    const url = serverUrl();
+    $('#serverNote').classList.toggle('hidden', !!url && !isApp);
+    $('#serverNote').innerHTML = url ? `Sunucu: <b>${esc(url)}</b>. <button class="btn ghost" id="chgServer">Değiştir</button>` : 'Çevrimiçi oynamak için önce oyun sunucusunun adresini girmelisin. <button class="btn ghost" id="chgServer">Sunucu adresini gir</button>';
+    const cs = $('#chgServer');
+    if (cs) cs.onclick = openSettings;
+    show('online');
+  };
+  $('#mAlbum').onclick = () => {
+    renderAlbum();
+    show('album');
+    $('#album').scrollTop = 0;
+  };
+  $('#mRules').onclick = openRules;
+  $('#mSettings').onclick = openSettings;
+  document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => show('menu')));
+
+  function openSettings() {
+    ask(
+      `<h3>Ayarlar</h3>
+       <label class="field">Adın<input id="sName" maxlength="18" value="${esc(getStoredName())}" autocomplete="off" /></label>
+       <label class="field">Oyun sunucusu (çevrimiçi mod için)
+         <input id="sServer" placeholder="https://..." value="${esc(localStorage.getItem('siyeruno:server') || '')}" autocomplete="off" inputmode="url" />
+       </label>
+       <p class="muted small">${isApp ? 'Öğretmeninin verdiği adresi yaz.' : 'Boş bırakırsan bu sayfanın sunucusu kullanılır.'}${window.SIYER_CONFIG && window.SIYER_CONFIG.server ? ` Varsayılan: ${esc(window.SIYER_CONFIG.server)}` : ''}</p>
+       <div class="row"><button class="btn primary" id="sSave">Kaydet</button></div>`,
+      (box, done) => {
+        box.querySelector('#sSave').onclick = () => {
+          const nm = box.querySelector('#sName').value.trim();
+          let sv = box.querySelector('#sServer').value.trim();
+          if (sv && !/^https?:\/\//i.test(sv)) sv = 'http://' + sv;
+          if (nm) localStorage.setItem('siyeruno:name', nm);
+          if (sv) localStorage.setItem('siyeruno:server', sv.replace(/\/+$/, ''));
+          else localStorage.removeItem('siyeruno:server');
+          renderHello();
+          done(true);
+          if (screen === 'online') $('#mOnline').onclick();
+        };
+      },
+      { closeLabel: 'Vazgeç' }
+    );
+  }
+  function openRules() {
+    $('#rulesContent').innerHTML = window.RULES_HTML;
+    $('#rules').classList.remove('hidden');
+  }
+  document.querySelectorAll('.rules-open').forEach((b) => (b.onclick = openRules));
+  document.querySelector('.rules-close').onclick = () => $('#rules').classList.add('hidden');
+  $('#rules').onclick = (e) => e.target.id === 'rules' && $('#rules').classList.add('hidden');
+
+  // ---------- kart albümü ----------
+  let albumDone = false;
+  function renderAlbum() {
+    if (albumDone) return;
+    albumDone = true;
+    const deck = buildDeck({ bonus: true });
+    const groups = new Map();
+    for (const c of deck) {
+      // Aynı ad ve sayıdaki kartlar tek kutuda, adediyle gösterilir.
+      const key = c.kind === 'number' ? `${c.color}|${c.value}|${c.name}` : c.kind;
+      if (!groups.has(key)) groups.set(key, { card: c, count: 0 });
+      groups.get(key).count++;
+    }
+    const sec = (title, intro, items) =>
+      `<section class="album-sec"><h3>${title}</h3><p>${intro}</p><div class="album-grid">${items
+        .map(({ card, count }) => `<button class="album-card" data-img="${card.img}" data-kind="${card.kind}" data-n="${count}" data-label="${esc(card.kind === 'number' ? `${card.value}, ${card.name}` : card.name)}">${cardHTML({ ...card, color: card.kind === 'number' ? card.color : null }, '', '', true)}<span class="cap">${esc(card.kind === 'number' ? `${card.value} · ${card.name}` : card.name)}<br /><small>${count} adet</small></span></button>`)
+        .join('')}</div></section>`;
+    const all = [...groups.values()];
+    let html = '';
+    const intro = {
+      red: 'Doğum ve çocukluk.',
+      blue: 'Gençlik ve ticaret.',
+      green: 'İlk vahiy ve ilk Müslümanlar.',
+      yellow: 'Zorluklar ve hazırlık.',
+    };
+    for (const col of ['red', 'blue', 'green', 'yellow']) {
+      const items = all.filter((x) => x.card.kind === 'number' && x.card.color === col).sort((a, b) => a.card.value - b.card.value || a.card.img - b.card.img);
+      html += sec(`<span class="dot ${col}"></span>${COLOR_TR[col]}, ${BELT_TR[col]}`, intro[col], items);
+    }
+    html += sec('Renkli eylem kartları', 'Her renkten ikişer tane. Oyunda kartın etrafında rengi görünür.', all.filter((x) => ['plus2', 'skip', 'reverse'].includes(x.card.kind)));
+    html += sec('Renksiz kartlar', 'Her zaman oynanabilir, rengi sen seçersin.', all.filter((x) => x.card.wild));
+    html += sec('Bonus kartlar', 'İsteğe bağlı genişleme paketi.', all.filter((x) => x.card.bonus));
+    $('#albumBody').innerHTML = html;
+    $('#albumBody').onclick = (e) => {
+      const b = e.target.closest('.album-card');
+      if (!b) return;
+      const eff = EFFECT_TEXT[b.dataset.kind];
+      ask(`<div class="card big-card"><img src="cards/p${b.dataset.img}.webp" alt="" /></div><h3>${esc(b.dataset.label)}</h3><p class="muted">${eff ? esc(eff) : 'Sayı kartı. Kartı oynarken üstündeki bilgiyi söyle.'} Destede ${b.dataset.n} adet var.</p>`, () => {});
+    };
+  }
+
+  // ---------- çevrimiçi giriş ----------
+  const params = new URLSearchParams(location.search);
+  if (params.get('oda')) $('#codeInput').value = params.get('oda').toUpperCase();
+  const getName = () => {
+    const n = $('#nameInput').value.trim();
+    if (!n) {
+      toast('Önce adını yaz.', true);
+      $('#nameInput').focus();
+      return null;
+    }
+    localStorage.setItem('siyeruno:name', n);
+    renderHello();
+    return n;
+  };
+  function goOnline() {
+    const s = ensureSocket();
+    if (!s) return null;
+    if (mode === 'local' && net) net.close();
+    mode = 'online';
+    net = s;
+    chats = [];
+    return s;
+  }
+  $('#createBtn').onclick = () => {
+    const name = getName();
+    if (name && goOnline()) send('create', { name, teacher: $('#teacherCheck').checked });
+  };
+  function join() {
+    const name = getName();
+    if (!name) return;
+    const c = $('#codeInput').value.toUpperCase().trim();
+    if (c.length !== 4) return toast('4 harfli oda kodunu yaz.', true);
+    if (!goOnline()) return;
+    code = c;
+    send('join', { code: c, name, token: localStorage.getItem(tokenKey(c)) });
+  }
+  $('#joinBtn').onclick = join;
+  $('#codeInput').addEventListener('keydown', (e) => e.key === 'Enter' && join());
+  // Davet bağlantısıyla gelindiyse doğrudan katılma ekranını aç.
+  if (params.get('oda')) {
+    const c = params.get('oda').toUpperCase();
+    if (localStorage.getItem(tokenKey(c)) && getStoredName()) {
+      if (goOnline()) {
+        code = c;
+        send('join', { code: c, name: getStoredName(), token: localStorage.getItem(tokenKey(c)) });
+      }
+    } else $('#mOnline').onclick();
+  }
+
+  // Mağaza ekran görüntüleri için: ?demo=bots ya da ?demo=album
+  if (params.get('demo') === 'bots') startLocal({ bots: 3, bonus: true, speed: false });
+  if (params.get('demo') === 'album') $('#mAlbum').onclick();
+
+  // ---------- lobi ----------
+  $('#copyLink').onclick = () => {
+    const url = serverUrl() + '/?oda=' + code;
+    navigator.clipboard?.writeText(url).then(() => toast('Kopyalandı. ' + url), () => toast(url));
+  };
+  $('#addBot').onclick = () => send('addBot');
+  $('#startBtn').onclick = () => send('start');
+  const sendOpts = () => send('setOpts', { bonus: $('#optBonus').checked, speed: $('#optSpeed').checked });
+  $('#optBonus').onchange = sendOpts;
+  $('#optSpeed').onchange = sendOpts;
+  $('#leaveLobby').onclick = leaveTable;
+
+  function renderLobby() {
+    show('lobby');
+    const r = S.room;
+    $('#lobbyCode').textContent = r.code;
+    const host = isHost();
+    const roleTr = { player: 'Oyuncu', spectator: 'İzleyici', teacher: 'Öğretmen-hakem' };
+    $('#memberList').innerHTML = r.members
+      .map((m) => {
+        const tags = [];
+        if (m.id === r.hostId) tags.push('<span class="tag">kurucu</span>');
+        if (m.bot) tags.push('<span class="tag">bot</span>');
+        else tags.push(`<span class="tag">${m.rank}</span>`);
+        let ctrl = '';
+        if (host && !m.bot) {
+          const roles = m.id === r.hostId ? ['player', 'spectator', 'teacher'] : ['player', 'spectator'];
+          ctrl = `<select data-role="${m.id}">${roles.map((x) => `<option value="${x}" ${x === m.role ? 'selected' : ''}>${roleTr[x]}</option>`).join('')}</select>`;
+        } else if (!m.bot) ctrl = `<span class="tag">${roleTr[m.role]}</span>`;
+        if (host && m.id !== r.hostId) ctrl += ` <button class="btn small x" data-kick="${m.id}" aria-label="${esc(m.name)} adlı oyuncuyu çıkar">✕</button>`;
+        return `<li class="${m.connected ? '' : 'off'}"><span class="nm">${esc(m.name)}${m.id === S.me.id ? ' (sen)' : ''}${m.connected ? '' : ' · bağlı değil'}</span>${tags.join('')}${ctrl}</li>`;
+      })
+      .join('');
+    $('#memberList').querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => send('kick', { id: b.dataset.kick })));
+    $('#memberList').querySelectorAll('[data-role]').forEach((s) => (s.onchange = () => send('setRole', { id: s.dataset.role, role: s.value })));
+    $('#hostControls').classList.toggle('hidden', !host);
+    $('#optBonus').checked = r.opts.bonus;
+    $('#optSpeed').checked = r.opts.speed;
+    $('#optBonus').disabled = $('#optSpeed').disabled = !host;
+    $('#startBtn').classList.toggle('hidden', !host);
+    $('#waitHost').classList.toggle('hidden', host);
+  }
+
+  // ---------- oyun ----------
+  async function onCardClick(id) {
+    const g = S.game;
+    const c = g.hand.find((x) => x.id === id);
+    if (!c) return;
+    if (c.kind === 'isra') return toast('İsrâ Yıldızı tek başına oynanmaz. Açık Yol\'daki kartın ikizi elindeyse “İsrâ ile şimdi oyna” düğmesi çıkar.');
+    if (c.playable) {
+      const o = await optsFor(c);
+      if (!o) return;
+      return act({ type: 'play', cardId: c.id, ...o });
+    }
+    if (c.bridgeable) {
+      const br = await bridgeDialog(c);
+      if (!br) return;
+      return act({ type: 'play', cardId: c.id, bridge: br });
+    }
+    if (g.cur !== S.me.id) return toast('Sıra sende değil.');
+    if (g.pending.amount > 0) return toast(`Sende ${g.pending.amount} kartlık ceza bekliyor. Üstüne +2/+4 koy, Mekke'nin Fethi ya da Hılm Kalkanı oyna, ya da cezayı al.`);
+    if (g.drawnCardId) return toast('Çektikten sonra yalnızca çektiğin kartı oynayabilirsin.');
+    toast('Bu kart şimdi oynanamaz.');
+  }
+  function israPair() {
+    const g = S.game;
+    if (!g || g.phase !== 'play' || g.pending.amount > 0) return null;
+    const isra = g.hand.find((c) => c.kind === 'isra');
+    if (!isra) return null;
+    const t = g.top;
+    const dup = g.hand.find((c) => c.color && c.color === t.color && c.kind === t.kind && c.value === t.value);
+    return dup ? { isra, dup } : null;
+  }
+  $('#deck').onclick = () => act({ type: 'draw' });
+  $('#drawBtn').onclick = () => act({ type: 'draw' });
+  $('#passBtn').onclick = () => act({ type: 'pass' });
+  $('#okuBtn').onclick = () => act({ type: 'oku' });
+  $('#israBtn').onclick = () => {
+    const p = israPair();
+    if (p) act({ type: 'isra', israId: p.isra.id, cardId: p.dup.id });
+  };
+  $('#hand').addEventListener('click', (e) => {
+    const el = e.target.closest('[data-id]');
+    if (el) onCardClick(el.dataset.id);
+  });
+  $('#opponents').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-catch]');
+    if (b) act({ type: 'catch', target: b.dataset.catch });
+  });
+  $('#sideToggle').onclick = () => $('#side').classList.toggle('open');
+  $('#scoresBtn').onclick = () => ask(`<h3>Puanlar</h3>${scoresTable()}`, () => {});
+  $('#chatForm').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('#chatInput').value.trim();
+    if (v) send('chat', v);
+    $('#chatInput').value = '';
+  };
+  $('#leaveGame').onclick = async () => {
+    const over = S && S.game && S.game.phase === 'over';
+    if (over || (await confirmBox('Masadan kalk', mode === 'local' ? 'Bu el yarıda kalacak.' : 'Kartların masada kalır; aynı bağlantıyla geri dönebilirsin.', 'Masadan kalk'))) leaveTable();
+  };
+
+  function scoresTable(winnerId) {
+    const rows = S.room.members
+      .filter((m) => m.role === 'player')
+      .sort((a, b) => b.score - a.score)
+      .map((m) => `<tr class="${m.id === winnerId ? 'win' : ''}"><td>${esc(m.name)}</td><td>${m.score}</td><td>${m.wins}</td><td>${m.rank}</td></tr>`)
+      .join('');
+    return `<table class="scores"><tr><th>Oyuncu</th><th>Puan</th><th>El</th><th>Rütbe</th></tr>${rows}</table><p class="muted small">300 puana ilk ulaşan genel şampiyon olur.</p>`;
+  }
+
+  function renderLog() {
+    const g = S.game;
+    const items = g.log.map((l) => ({ t: l.t, html: (l.card ? `<img class="th" src="cards/p${l.card}.webp" alt="">` : '') + esc(l.text) }));
+    for (const c of chats) items.push({ t: c.t, html: `<b>${esc(c.name)}:</b> ${esc(c.text)}`, chat: true });
+    items.sort((a, b) => a.t - b.t);
+    const el = $('#log');
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    el.innerHTML = items.slice(-70).map((i) => `<li class="${i.chat ? 'chat' : ''}">${i.html}</li>`).join('');
+    if (atBottom) el.scrollTop = el.scrollHeight;
+  }
+
+  let timerSpec = null;
+  function renderGame() {
+    show('game');
+    const g = S.game;
+    const myId = S.me.id;
+    const mine = myPlayer();
+    $('#gameCode').textContent = S.room.local ? 'botlarla' : S.room.code;
+    $('#chatForm').classList.toggle('hidden', !!S.room.local);
+
+    const order = g.players;
+    const myIdx = order.findIndex((p) => p.id === myId);
+    const rotated = myIdx >= 0 ? [...order.slice(myIdx + 1), ...order.slice(0, myIdx)] : order;
+    $('#opponents').innerHTML = rotated
+      .map((p) => {
+        const stack = '<i></i>'.repeat(Math.max(1, Math.min(p.count, 3)));
+        const flags = [];
+        if (p.saidOku) flags.push('<b>OKU! dedi</b>');
+        if (p.shield) flags.push('kalkanlı');
+        const canCatch = mine && p.count === 1 && !p.saidOku && g.phase !== 'over';
+        const turn = g.cur === p.id && g.phase !== 'over';
+        return `<div class="opp ${turn ? 'turn' : ''}">
+          <div class="stack" aria-hidden="true">${p.count ? stack : ''}</div>
+          <div class="nm">${esc(p.name)}</div>
+          <div class="meta">${p.count} kart${p.bot && !S.room.local ? ' · bot' : ''}${turn ? ' · sırada' : ''}</div>
+          <div class="flags">${flags.join(' · ')}</div>
+          ${canCatch ? `<button class="btn small catch" data-catch="${p.id}">Yakala</button>` : ''}
+        </div>`;
+      })
+      .join('');
+
+    const disc = $('#discard');
+    if (disc.dataset.k !== g.top.id) {
+      disc.dataset.k = g.top.id;
+      disc.innerHTML = cardHTML(g.top);
+    }
+    $('#deckCount').textContent = g.deckCount;
+    const ac = g.activeColor;
+    $('#activeColor').innerHTML = ac ? `<span class="sw" style="--c:var(--${ac})"></span><span><b>${COLOR_TR[ac]}</b><small>${BELT_TR[ac]}</small></span>` : '';
+    $('#dirInfo').textContent = g.dir === 1 ? 'Yön: saat yönü' : 'Yön: saat yönünün tersi';
+    const pend = $('#pendingInfo');
+    pend.classList.toggle('hidden', !g.pending.amount);
+    pend.textContent = g.pending.amount ? `${g.pending.amount} kartlık ceza bekliyor` : '';
+
+    const myTurn = g.cur === myId && g.phase === 'play';
+    let st = '';
+    const curName = (g.players.find((p) => p.id === g.cur) || {}).name;
+    if (g.phase === 'over') st = `${nameOf(g.winner.id)} eli kazandı.`;
+    else if (g.phase === 'bridge') st = `${nameOf(g.bridge.pid)} köprü kurdu. İtiraz eden var mı?`;
+    else if (g.phase === 'quiz') st = g.quiz.pid === myId ? 'Soruyu cevapla.' : `${nameOf(g.quiz.pid)} bir soruyu cevaplıyor.`;
+    else if (g.phase === 'erkam') st = g.erkam.pid === myId ? "Erkam'ın Evi'nden bir kart seç." : `${nameOf(g.erkam.pid)} Erkam'ın Evi'nden kart seçiyor.`;
+    else if (myTurn) st = g.pending.amount ? `Sıra sende. ${g.pending.amount} kartlık cezayı katla ya da al.` : g.drawnCardId ? 'Çektiğin kart oynanabilir. Oyna ya da pas geç.' : 'Sıra sende.';
+    else st = `Sıra ${curName} adlı oyuncuda.`;
+    $('#status').textContent = st;
+    $('#status').classList.toggle('mine', myTurn || !!(g.quiz && g.quiz.pid === myId));
+
+    timerSpec = null;
+    if (g.phase === 'bridge') timerSpec = { deadline: g.bridge.deadline, total: g.bridge.challenger ? 20000 : 8000 };
+    else if (g.phase === 'quiz') timerSpec = { deadline: g.quiz.deadline, total: 25000 };
+    else if (g.phase === 'erkam') timerSpec = { deadline: g.erkam.deadline, total: 20000 };
+    else if (g.turnDeadline) timerSpec = { deadline: g.turnDeadline, total: 10000 };
+
+    $('#spectatorNote').classList.toggle('hidden', !!mine);
+    $('.my-actions').classList.toggle('hidden', !mine);
+    const hand = $('#hand');
+    const n = g.hand.length;
+    const avail = hand.clientWidth - 30;
+    const cw = $('#deck').getBoundingClientRect().width || 112;
+    const overlap = n > 1 ? Math.min(-8, Math.max(-cw * 0.72, (avail - cw * n) / (n - 1))) : 0;
+    hand.style.setProperty('--overlap', overlap + 'px');
+    hand.innerHTML = g.hand
+      .map((c) => cardHTML(c, `${c.playable ? 'play' : c.bridgeable ? 'bridge' : 'dim'} ${g.drawnCardId === c.id ? 'drawn' : ''}`, `data-id="${c.id}"`))
+      .join('');
+    $('#handHint').textContent = myTurn && g.hand.some((c) => c.bridgeable) ? 'Uymayan renkli bir kartı, iki kartı bağlayan bir cümleyle (Siyer Köprüsü) oynayabilirsin.' : '';
+
+    const draw = $('#drawBtn');
+    draw.textContent = g.pending.amount && myTurn ? `Cezayı al (${g.pending.amount} kart)` : 'Kart çek';
+    draw.disabled = !myTurn || !!g.drawnCardId;
+    $('#deck').classList.toggle('can', myTurn && !g.drawnCardId && !g.hand.some((c) => c.playable));
+    $('#passBtn').classList.toggle('hidden', !g.drawnCardId);
+    const okuSaid = mine && mine.saidOku;
+    $('#okuBtn').disabled = !mine || okuSaid || n > 2 || g.phase === 'over';
+    $('#okuBtn').classList.toggle('said', !!okuSaid);
+    $('#okuBtn').textContent = okuSaid ? 'OKU! dedin' : 'OKU!';
+    $('#israBtn').classList.toggle('hidden', !israPair());
+    $('#myBadges').textContent = mine && mine.shield ? 'Hılm Kalkanı seni koruyor' : '';
+
+    renderBridge();
+    renderServerModals();
+    renderLog();
+  }
+
+  function renderBridge() {
+    const g = S.game;
+    const ban = $('#bridgeBanner');
+    if (g.phase !== 'bridge' || !g.bridge) return ban.classList.add('hidden');
+    const b = g.bridge;
+    const myId = S.me.id;
+    let actions = '';
+    if (!b.challenger) {
+      actions = b.pid !== myId && myPlayer() ? '<button class="btn primary" data-a="challenge">Senet göster!</button>' : '<span class="muted">İtiraz süresi işliyor.</span>';
+    } else {
+      const votes = Object.values(b.votes);
+      const yes = votes.filter(Boolean).length;
+      const info = `<span class="muted">${esc(nameOf(b.challenger))} itiraz etti. ${b.referee ? 'Hakem karar veriyor.' : `Geçerli ${yes}, geçersiz ${votes.length - yes}.`}</span>`;
+      if (b.referee && S.me.role === 'teacher') actions = '<button class="btn primary" data-a="ref1">Geçerli</button><button class="btn" data-a="ref0">Geçersiz</button>';
+      else if (!b.referee && b.voters.includes(myId) && !(myId in b.votes)) actions = '<button class="btn primary" data-a="v1">Geçerli</button><button class="btn" data-a="v0">Geçersiz</button>';
+      actions = info + '<div class="row">' + actions + '</div>';
+    }
+    const key = JSON.stringify([b.pid, b.card.id, b.challenger, b.votes, S.me.role]);
+    if (ban.dataset.k !== key) {
+      ban.dataset.k = key;
+      ban.innerHTML = `${cardHTML(b.card)}<div class="txt"><div class="who"><b>${esc(nameOf(b.pid))}</b>, ${esc(label(g.top))} kartına köprü kurdu (${esc(b.typeName.toLowerCase())})</div><blockquote>${esc(b.text)}</blockquote><div class="row">${actions}</div></div>`;
+      ban.querySelectorAll('[data-a]').forEach(
+        (x) =>
+          (x.onclick = () => {
+            const a = x.dataset.a;
+            if (a === 'challenge') act({ type: 'challenge' });
+            else if (a.startsWith('ref')) act({ type: 'referee', valid: a === 'ref1' });
+            else act({ type: 'vote', valid: a === 'v1' });
+          })
+      );
+    }
+    ban.classList.remove('hidden');
+  }
+
+  function renderServerModals() {
+    const g = S.game;
+    const myId = S.me.id;
+    let key = null, html = null, bind = null;
+    if (g.phase === 'quiz' && g.quiz && g.quiz.pid === myId && g.quiz.q) {
+      key = 'quiz:' + g.quiz.deadline;
+      const why = g.quiz.reason === 'hira' ? 'Hira Tefekkürü. Doğru cevaplarsan 1 kart çekip tekrar oynarsın.' : 'Hilfülfudul cezası. Doğru cevaplarsan her +4 için yalnızca 1 kart çekersin.';
+      html = `<p class="muted small">${why}</p><p class="question">${esc(g.quiz.q)}</p><div class="qtimer"><div id="qbar"></div></div><div class="opts">${g.quiz.options
+        .map((o, i) => `<button data-i="${i}"><span class="letter">${'ABCD'[i]}</span>${esc(o)}</button>`)
+        .join('')}</div>`;
+      bind = (box) => box.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => act({ type: 'answer', choice: Number(b.dataset.i) })));
+    } else if (g.phase === 'erkam' && g.erkam && g.erkam.pid === myId && g.erkam.cards) {
+      key = 'erkam:' + g.erkam.deadline;
+      html = `<h3>Erkam'ın Evi</h3><p class="muted">Destenin üstündeki üç kart bunlar. Birini al, kalanlar destenin altına gider.</p><div class="cards-row">${g.erkam.cards
+        .map((c, i) => cardHTML(c, '', `data-i="${i}"`))
+        .join('')}</div>`;
+      bind = (box) => box.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => act({ type: 'erkam', index: Number(b.dataset.i) })));
+    } else if (g.phase === 'over' && g.winner) {
+      key = 'over:' + g.winner.id + ':' + g.log[g.log.length - 1]?.t + ':' + S.room.members.map((m) => m.score).join(',');
+      const w = g.winner;
+      const back = S.room.local ? 'Menüye dön' : 'Lobiye dön';
+      html = `<h3>${w.id === S.me.id ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı'}</h3>
+        <p class="muted">Diğerlerinin elinde kalan kartlar ${w.points} puan etti.</p>${scoresTable(w.id)}
+        ${isHost() ? `<div class="row"><button class="btn primary" id="nextRound">Yeni el</button><button class="btn" id="toLobby">${back}</button></div>` : '<p class="muted">Yeni eli oda kurucusu başlatacak.</p>'}`;
+      bind = (box) => {
+        const nr = box.querySelector('#nextRound');
+        if (nr) nr.onclick = () => send('start');
+        const tl = box.querySelector('#toLobby');
+        if (tl) tl.onclick = () => send('toLobby');
+      };
+    }
+    if (localModal) return;
+    if (key) {
+      if (key !== serverModalKey) {
+        openModal(html, { key });
+        bind($('#modalBox'));
+      }
+    } else if (serverModalKey) {
+      closeModal();
+    }
+  }
+
+  setInterval(() => {
+    const bar = $('#timerBar div');
+    $('#timerBar').classList.toggle('on', !!timerSpec && screen === 'game');
+    if (!timerSpec) return (bar.style.width = '0');
+    const left = Math.max(0, timerSpec.deadline - now());
+    const pct = Math.min(100, (left / timerSpec.total) * 100);
+    bar.style.width = pct + '%';
+    const q = document.getElementById('qbar');
+    if (q) q.style.width = pct + '%';
+  }, 200);
+
+  function onState(st) {
+    // Ayrıldığımız bağlantıdan gelen geç durumları yok say.
+    if (!mode || (mode === 'local') !== !!st.room.local) return;
+    offset = st.now - Date.now();
+    const wasGame = S && S.game;
+    S = st;
+    code = st.room.local ? null : st.room.code;
+    if (st.game) renderGame();
+    else {
+      if (wasGame) {
+        closeModal();
+        $('#bridgeBanner').classList.add('hidden');
+      }
+      renderLobby();
+    }
+  }
+  window.addEventListener('resize', () => S && S.game && screen === 'game' && renderGame());
+
+  // Android geri tuşu: true dönerse uygulama içinde işlendi, false ise uygulama kapanır.
+  window.siyerBack = () => {
+    if (!$('#rules').classList.contains('hidden')) {
+      $('#rules').classList.add('hidden');
+      return true;
+    }
+    if (localModal && localModal.done) {
+      localModal.done(null);
+      return true;
+    }
+    if ($('#side').classList.contains('open')) {
+      $('#side').classList.remove('open');
+      return true;
+    }
+    if (screen === 'game') {
+      $('#leaveGame').onclick();
+      return true;
+    }
+    if (screen === 'lobby') {
+      leaveTable();
+      return true;
+    }
+    if (screen !== 'menu') {
+      show('menu');
+      return true;
+    }
+    return false;
+  };
+})();

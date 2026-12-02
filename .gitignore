@@ -1,0 +1,14 @@
+node_modules/
+.claude/
+public/engine.js
+public/vendor/
+store/*.apk
+store/*.aab
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/www/

@@ -1,0 +1,23 @@
+{
+  "name": "siyer-uno",
+  "version": "1.0.0",
+  "description": "SİYER-UNO – çevrimiçi çok oyunculu Siyer kart oyunu",
+  "main": "server.js",
+  "scripts": {
+    "build": "node scripts/build-web.js",
+    "prestart": "node scripts/build-web.js",
+    "start": "node server.js",
+    "android:debug": "npm run build && cd android && gradlew.bat assembleDebug",
+    "android:aab": "npm run build && cd android && gradlew.bat bundleRelease"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

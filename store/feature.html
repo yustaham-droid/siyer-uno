@@ -1,0 +1,112 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../public/style.css"><link rel="stylesheet" href="../public/scene.css">
+<style>
+  html, body { width: 1024px; height: 500px; overflow: hidden; }
+  .wrap { position: relative; z-index: 1; height: 500px; display: grid; grid-template-columns: 430px 1fr; align-items: center; padding: 0 0 0 64px; }
+  .logo { font-size: 4.6rem; }
+  .fan { height: 380px; }
+  .fan img { width: 230px; }
+</style></head><body>
+<div class="scene" aria-hidden="true">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#090c1f" />
+          <stop offset=".42" stop-color="#17183a" />
+          <stop offset=".66" stop-color="#3b2748" />
+          <stop offset=".8" stop-color="#8a4a4c" />
+          <stop offset=".9" stop-color="#d0804f" />
+        </linearGradient>
+        <radialGradient id="dawn" cx=".5" cy="1" r=".6">
+          <stop offset="0" stop-color="#f2b46a" stop-opacity=".55" />
+          <stop offset="1" stop-color="#f2b46a" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="moonGlow">
+          <stop offset="0" stop-color="#fff1c9" stop-opacity=".35" />
+          <stop offset="1" stop-color="#fff1c9" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="caveGlow">
+          <stop offset="0" stop-color="#ffd27a" stop-opacity=".95" />
+          <stop offset=".35" stop-color="#ffb347" stop-opacity=".45" />
+          <stop offset="1" stop-color="#ffb347" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="dune1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a2c35" />
+          <stop offset="1" stop-color="#2a1920" />
+        </linearGradient>
+        <linearGradient id="dune2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2b1a21" />
+          <stop offset="1" stop-color="#150d12" />
+        </linearGradient>
+        <mask id="crescent">
+          <rect width="1600" height="900" fill="#fff" />
+          <circle cx="1292" cy="150" r="34" fill="#000" />
+        </mask>
+        <!-- Deve silueti (sağa yürüyor), 100x72 kutu -->
+        <path id="camel" d="M14 38C18 27 29 22 38 25C43 13 58 12 63 26C67 29 71 31 74 29C77 23 79 15 83 11C86 8 92 8 95 12L99 15L97 19C93 18 90 18 89 20C87 28 85 37 79 43L79 46L77 70L73.5 70L72.5 50L69 50L68.5 70L65 70L63.5 51C52 55 37 55 30 50L30 70L26.5 70L25 52L22.5 52L21 70L17.5 70L16 47C13 46 12 50 10.5 57L9 56C10.5 48 12 42 14 38Z" />
+        <!-- Yolcu: baş, cübbe, asa -->
+        <g id="walker">
+          <circle cx="10" cy="6" r="4.2" />
+          <path d="M5 11Q10 9 15 11L17 40L3 40Z" />
+          <rect x="18" y="4" width="1.6" height="37" rx=".8" />
+        </g>
+        <!-- Yük denkleri: devenin sırtına -->
+        <path id="pack" d="M33 26Q48 9 64 26L66 33Q49 24 31 33Z" />
+        <g id="rider"><circle cx="50" cy="1" r="4.4" /><path d="M44 6Q50 4 56 6L60 26L40 26Z" /></g>
+      </defs>
+
+      <rect width="1600" height="900" fill="url(#sky)" />
+      <rect y="500" width="1600" height="400" fill="url(#dawn)" />
+      <g id="stars"></g>
+
+      <circle cx="1270" cy="160" r="120" fill="url(#moonGlow)" />
+      <circle cx="1270" cy="160" r="40" fill="#f6e7c1" mask="url(#crescent)" />
+
+      <!-- Uzak dağlar; soldaki sivri tepe Nur Dağı -->
+      <path fill="#2a2147" d="M0 600L90 560L170 585L260 520L330 470L372 430L398 392L420 372L440 395L470 440L520 480L600 505L690 470L780 500L880 455L980 490L1080 460L1180 500L1290 470L1400 510L1500 480L1600 520V900H0Z" />
+      <circle cx="414" cy="404" r="38" fill="url(#caveGlow)" />
+      <path fill="#ffd98a" d="M410 400q4 -6 8 0v6h-8z" />
+      <path fill="#221a3b" d="M0 650L120 610L230 640L340 590L430 615L540 580L660 620L760 590L860 625L980 600L1100 635L1220 600L1340 630L1460 605L1600 640V900H0Z" />
+
+      <!-- Vadideki şehir: düz damlı evler ve Kâbe -->
+      <g fill="#181226">
+        <path d="M640 640h40v-26h22v-14h30v40h18v-20h34v20h26v-32h44v-12h12v12h20v32h24v-24h30v24h28v-18h36v18h40v30H640z" />
+        <rect x="808" y="606" width="30" height="30" />
+      </g>
+      <rect x="808" y="616" width="30" height="3" fill="#b88a3a" opacity=".85" />
+      <g fill="#f0b45a">
+        <rect x="660" y="648" width="4" height="5" opacity=".8" /><rect x="712" y="622" width="4" height="5" opacity=".6" />
+        <rect x="752" y="630" width="4" height="5" opacity=".9" /><rect x="872" y="612" width="4" height="5" opacity=".7" />
+        <rect x="912" y="642" width="4" height="5" opacity=".8" /><rect x="968" y="640" width="4" height="5" opacity=".6" />
+        <rect x="1012" y="650" width="4" height="5" opacity=".9" /><rect x="944" y="626" width="4" height="5" opacity=".5" />
+      </g>
+
+      <!-- Kum tepeleri -->
+      <path fill="url(#dune1)" d="M0 720C160 660 300 650 460 690C620 730 760 700 900 668C1060 632 1220 650 1380 690C1480 714 1550 716 1600 706V900H0Z" />
+      <path fill="url(#dune2)" d="M0 800C200 742 380 752 560 790C740 828 900 812 1080 770C1260 728 1440 742 1600 780V900H0Z" />
+      <!-- Kervan ön plandaki tepenin sırtında, önde yolcu -->
+      <g fill="#120b10">
+        <g transform="translate(1048 708) scale(.72)"><use href="#camel" /></g>
+        <g transform="translate(1146 694) scale(.85)"><use href="#camel" /><use href="#pack" /></g>
+        <g transform="translate(1244 687) scale(.85)"><use href="#camel" /><use href="#pack" /></g>
+        <g transform="translate(1340 686) scale(.85)"><use href="#camel" /><use href="#rider" /></g>
+        <use href="#walker" transform="translate(1452 706) scale(1.1)" />
+        <path d="M1418 720Q1436 728 1455 716" fill="none" stroke="#120b10" stroke-width="1.6" />
+      </g>
+    </svg>
+  </div>
+<div class="wrap"><div><h1 class="logo">Siyer-Uno</h1>
+<div class="rule"><span></span><svg viewBox="0 0 20 20"><path d="M10 1l2.6 4.4L17.6 4l-1.4 5L20 10l-3.8 1 1.4 5-5-1.4L10 19l-2.6-4.4L2.4 16l1.4-5L0 10l3.8-1-1.4-5 5 1.4z"/></svg><span></span></div>
+<p class="tagline">Peygamberimizin hayatını kartlarla anlatan oyun</p></div><div class="fan" aria-hidden="true">
+        <img src="../public/cards/p26.webp" alt="" />
+        <img src="../public/cards/p1.webp" alt="" />
+        <img src="../public/cards/p38.webp" alt="" />
+        <img src="../public/cards/p45.webp" alt="" />
+        <img src="../public/cards/p20.webp" alt="" />
+      </div></div>
+<script>
+  const g = document.getElementById('stars'); let s = 7, h = '';
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 170; i++) h += `<circle cx="${r()*1600}" cy="${r()*520*r()+10}" r="${0.5+r()*1.3}" fill="#fff6e0" opacity="${0.3+r()*0.6}"/>`;
+  g.innerHTML = h;
+</script></body></html>

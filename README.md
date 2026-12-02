@@ -1,0 +1,99 @@
+# Siyer-Uno
+
+6. Sınıf Din Kültürü ve Ahlak Bilgisi, *Peygamberimizin Hayatı* 1. ünite için Uno tarzı kart oyunu.
+Kart görselleri Canva'daki **“SİYER-UNO Kart”** tasarımından (123 kart), kurallar *Genişletilmiş Oyun Rehberi*'nden.
+
+Üç şekilde çalışır:
+
+| | Ne gerekir |
+| --- | --- |
+| **Tarayıcıda** (sınıf, bilgisayar) | `npm start`, sonra `http://localhost:3000` |
+| **Android uygulaması** (Play Store) | `store/` klasöründeki paket; botlarla oyun internetsiz çalışır |
+| **Çevrimiçi odalar** | Sunucunun internette ya da okul ağında açık olması |
+
+## Çalıştırma (bilgisayar)
+
+Node.js 18+ gerekir.
+
+```powershell
+cd C:\Users\schlube\siyer-uno
+npm install
+npm start
+```
+
+Sunucu, aynı Wi-Fi'deki cihazların kullanacağı adresi de yazar (ör. `http://192.168.1.20:3000`).
+
+## Android / Play Store
+
+Hazır dosyalar `store/` klasöründe:
+
+| Dosya | Ne işe yarar |
+| --- | --- |
+| `SiyerUno-deneme.apk` | Telefona doğrudan kurup denemek için (hata ayıklama imzalı) |
+| `SiyerUno-imzasiz.aab` | Play paketi, **imzasız**. Play Console imzasız paketi kabul etmez |
+| `play-icon-512.png`, `feature-1024x500.png`, `ekran-*.png` | Mağaza sayfası görselleri |
+| `magaza-metni.md` | Mağaza adı, kısa ve uzun açıklama |
+
+### İmzalı paket (Play Console'a yüklenecek dosya)
+
+```powershell
+cd C:\Users\schlube\siyer-uno\android; .\imzala.ps1
+```
+
+İlk çalıştırmada senin belirleyeceğin şifreyle bir yükleme anahtarı (`android/upload-key.jks`) oluşturur, sonra
+`store/SiyerUno-imzali.aab` dosyasını üretir. **Anahtarı ve şifresini yedekle**: her güncellemeyi aynı anahtarla
+imzalaman gerekir. Play Console'da “Play Uygulama İmzalama” açık kalsın.
+
+### Yüklemeden önce
+
+1. **Paket adı:** `com.siyeruno.app`. İlk yüklemeden sonra değiştirilemez; istersen
+   `android/app/build.gradle.kts` içindeki `applicationId` satırını kendi adınla değiştir.
+2. **Sunucu adresi:** Çevrimiçi mod için sunucuyu internete koy (aşağıda), adresini `public/config.js` içine yaz
+   ve paketi yeniden üret. Yazmazsan oyuncular adresi uygulamanın Ayarlar bölümünden girer.
+3. **Gizlilik politikası:** Play, bir gizlilik politikası adresi ister. `public/gizlilik.html` hazır
+   (içindeki e-posta yerini doldur); sunucu açıkken `https://SUNUCU/gizlilik.html` adresinde yayınlanır.
+4. **Hedef kitle:** Oyun 13 yaş altını da kapsadığı için Play Console'daki *Hedef kitle ve içerik* bölümünde
+   Aileler Politikası sorularını cevaplaman gerekir. Uygulamada reklam, satın alma ve izleme aracı yok.
+5. **Sürüm:** Her güncellemede `versionCode` sayısını 1 artır (`android/app/build.gradle.kts`).
+
+Web dosyalarını değiştirdikten sonra: `npm run build`, ardından `.\imzala.ps1` (ya da deneme için
+`npm run android:debug`).
+
+## Sunucuyu internete koymak
+
+Herhangi bir Node barındırma hizmetine olduğu gibi yüklenebilir. Örnek: **Render.com**
+1. Bu klasörü bir GitHub deposuna yükle (`.gitignore` gereksizleri dışarıda bırakır).
+2. Render → *New Web Service* → depoyu seç. Build: `npm install`, Start: `npm start`.
+3. Verilen `https://…onrender.com` adresini `public/config.js` içine yaz.
+
+## Oyun içi özellikler
+
+- Ana menü: botlarla oyna, arkadaşlarla oyna, kart albümü, kurallar, ayarlar.
+- Botlarla oyun cihazın içinde çalışır; botlar köprülere ara sıra “Senet göster!” der.
+- Çevrimiçi oda: 2-8 kişi (5+ oyuncuda çift deste), bot eklenebilir, öğretmen-hakem modu.
+- Tüm klasik ve bonus kartlar, Siyer Köprüsü, OKU!/Yakala, Hilfülfudul ve Hira soruları, Hız Modu,
+  puan tablosu ve rütbeler.
+
+## Soruları değiştirmek
+
+`questions.json` içindeki her soru: `q` (soru), `a` (doğru cevap), `wrong` (3 yanlış seçenek).
+Değiştirdikten sonra `npm run build` (uygulama için) ve sunucuyu yeniden başlat.
+
+## Dosyalar
+
+| Dosya | Görev |
+| --- | --- |
+| `cards.js` | Deste: Canva sayfa no ↔ kart eşlemesi |
+| `game.js` | Oyun kuralları (sunucuda ve uygulamada aynı motor) |
+| `server.js` | Express + Socket.IO sunucusu, odalar |
+| `public/` | Arayüz: `index.html` (sahne SVG'si dahil), `client.js`, `local.js` (botlu masa), `style.css`, `scene.css` |
+| `public/engine.js` | `npm run build` ile üretilir, elle düzenleme |
+| `android/` | Android projesi (WebView, ek kütüphane yok) |
+| `scripts/` | `build-web.js`, `make_icons.py`, `make_store_art.py` |
+| `test/` | `node test/cards.test.js`, `node test/online.test.js` (sunucu açıkken) |
+
+## Bilinen not
+
+Canva tasarımındaki **ikinci mavi takımda** adlar bir sayı kaymış basılmış (kartta “1 – El-Emin” yazıyor,
+ilk takımda El-Emin 0). Oyun kartta ne yazıyorsa onu gösterir. Düzeltmek için Canva'da 63-71. sayfalardaki
+adları değiştirip görselleri yeniden dışa aktarmak yeterli.
