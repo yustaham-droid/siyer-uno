@@ -147,7 +147,7 @@
        </div>
        <p><textarea id="btext" maxlength="240" placeholder="ör. Fil Vakası'nın yaşandığı yıl Peygamberimiz Mekke'de doğdu."></textarea></p>
        <div class="row"><button class="btn primary" id="bsend">Köprüyü kur, kartı oyna</button></div>
-       <p class="muted small">Diğerlerinin “Senet göster!” demek için 8 saniyesi var. Köprü geçersiz sayılırsa kartın eline döner ve 2 kart çekersin.</p>`,
+       <p class="muted small">Diğerlerinin “Senet göster!” demek için ${S && S.room.teams ? 20 : 8} saniyesi var. Köprü geçersiz sayılırsa kartın eline döner ve 2 kart çekersin.</p>`,
       (box, done) => {
         let k = null;
         box.querySelectorAll('[data-k]').forEach(
@@ -195,6 +195,7 @@
     });
   }
   function leaveTable() {
+    $('#cover').classList.add('hidden');
     if (mode === 'local' && net) net.close();
     if (mode === 'online' && socket) socket.emit('leave');
     if (code) localStorage.removeItem(tokenKey(code));
@@ -208,12 +209,12 @@
     if (!isApp) history.replaceState(null, '', location.pathname);
     show('menu');
   }
-  function startLocal({ bots, bonus, speed }) {
+  function startLocal({ bots, bonus, speed, teams = null }) {
     if (mode === 'online' && socket) socket.emit('leave');
     if (net && mode === 'local') net.close();
     chats = [];
     mode = 'local';
-    net = new window.LocalTable({ name: getStoredName() || 'Sen', bots, bonus, speed });
+    net = new window.LocalTable({ name: getStoredName() || 'Sen', teams, bots, bonus, speed });
     bindCommon(net);
     net.on('exit', leaveTable);
   }
@@ -292,6 +293,64 @@
       { closeLabel: 'Vazgeç' }
     ).then((o) => o && startLocal(o));
   };
+  // Tahtada takımlarla: aynı ekranda sırayla oynayan takımlar, köprülere öğretmen karar verir.
+  $('#mTeams').onclick = () => {
+    let saved = [];
+    try {
+      saved = JSON.parse(localStorage.getItem('siyeruno:teams') || '[]');
+    } catch (e) {}
+    let count = Math.min(6, Math.max(2, saved.length || 4));
+    let bots = Number(localStorage.getItem('siyeruno:teamBots') || 0);
+    const names = Array.from({ length: 6 }, (_, i) => saved[i] || `${i + 1}. Takım`);
+    ask(
+      `<h3>Tahtada takımlarla</h3>
+       <p class="muted small" style="margin:0">Sınıfı takımlara ayır. Sırası gelen takım tahtaya gelir, kartlarını açar ve oynar. Köprü itirazlarına sen karar verirsin.</p>
+       <p class="muted small" style="margin:16px 0 0">Takım sayısı</p>
+       <div class="seg" id="tSeg">${[2, 3, 4, 5, 6].map((n) => `<button data-n="${n}" class="${n === count ? 'sel' : ''}">${n}</button>`).join('')}</div>
+       <div class="team-names" id="tNames"></div>
+       <p class="muted small" style="margin:16px 0 0">Takımlara ek olarak bot</p>
+       <div class="seg" id="tBots"></div>
+       <div class="settings"><label class="check"><input type="checkbox" id="tBonus" checked /> Bonus kartlar</label></div>
+       <div class="row"><button class="btn primary" id="tGo">Oyunu başlat</button></div>`,
+      (box, done) => {
+        const keep = () => box.querySelectorAll('#tNames input').forEach((inp, i) => (names[i] = inp.value));
+        const draw = () => {
+          box.querySelector('#tNames').innerHTML = names
+            .slice(0, count)
+            .map((n, i) => `<input aria-label="${i + 1}. takımın adı" maxlength="18" value="${esc(n)}" autocomplete="off" />`)
+            .join('');
+          const maxBots = Math.min(3, 8 - count);
+          bots = Math.min(bots, maxBots);
+          box.querySelector('#tBots').innerHTML = Array.from({ length: maxBots + 1 }, (_, n) => `<button data-b="${n}" class="${n === bots ? 'sel' : ''}">${n === 0 ? 'Yok' : n}</button>`).join('');
+          box.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => {
+            bots = Number(b.dataset.b);
+            box.querySelectorAll('[data-b]').forEach((x) => x.classList.toggle('sel', x === b));
+          }));
+        };
+        box.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
+          keep();
+          count = Number(b.dataset.n);
+          box.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('sel', x === b));
+          draw();
+        }));
+        draw();
+        box.querySelector('#tGo').onclick = () => {
+          keep();
+          const teams = names.slice(0, count).map((n, i) => n.replace(/\s+/g, ' ').trim() || `${i + 1}. Takım`);
+          if (new Set(teams).size !== teams.length) return toast('Takım adları birbirinden farklı olmalı.', true);
+          localStorage.setItem('siyeruno:teams', JSON.stringify(teams));
+          localStorage.setItem('siyeruno:teamBots', bots);
+          done({ teams, bots, bonus: box.querySelector('#tBonus').checked, speed: false });
+        };
+      },
+      { closeLabel: 'Vazgeç' }
+    ).then((o) => o && startLocal(o));
+  };
+  $('#coverBtn').onclick = (e) => {
+    e.stopPropagation();
+    if (net) net.emit('uncover');
+  };
+  $('#cover').onclick = () => net && net.emit('uncover');
   $('#mOnline').onclick = () => {
     $('#nameInput').value = getStoredName();
     const url = serverUrl();
@@ -567,7 +626,10 @@
     const g = S.game;
     const myId = S.me.id;
     const mine = myPlayer();
-    $('#gameCode').textContent = S.room.local ? 'botlarla' : S.room.code;
+    $('#gameCode').textContent = S.room.teams ? 'takımlar' : S.room.local ? 'botlarla' : S.room.code;
+    const cover = S.room.cover;
+    $('#cover').classList.toggle('hidden', !cover);
+    if (cover) $('#coverName').textContent = cover.name;
     $('#chatForm').classList.toggle('hidden', !!S.room.local);
 
     const order = g.players;
@@ -611,13 +673,16 @@
     else if (g.phase === 'bridge') st = `${nameOf(g.bridge.pid)} köprü kurdu. İtiraz eden var mı?`;
     else if (g.phase === 'quiz') st = g.quiz.pid === myId ? 'Soruyu cevapla.' : `${nameOf(g.quiz.pid)} bir soruyu cevaplıyor.`;
     else if (g.phase === 'erkam') st = g.erkam.pid === myId ? "Erkam'ın Evi'nden bir kart seç." : `${nameOf(g.erkam.pid)} Erkam'ın Evi'nden kart seçiyor.`;
-    else if (myTurn) st = g.pending.amount ? `Sıra sende. ${g.pending.amount} kartlık cezayı katla ya da al.` : g.drawnCardId ? 'Çektiğin kart oynanabilir. Oyna ya da pas geç.' : 'Sıra sende.';
+    else if (myTurn) {
+      const who = S.room.teams ? `${nameOf(myId)}, sıra sizde.` : 'Sıra sende.';
+      st = g.pending.amount ? `${who} ${g.pending.amount} kartlık cezayı katla ya da al.` : g.drawnCardId ? 'Çektiğin kart oynanabilir. Oyna ya da pas geç.' : who;
+    }
     else st = `Sıra ${curName} adlı oyuncuda.`;
     $('#status').textContent = st;
     $('#status').classList.toggle('mine', myTurn || !!(g.quiz && g.quiz.pid === myId));
 
     timerSpec = null;
-    if (g.phase === 'bridge') timerSpec = { deadline: g.bridge.deadline, total: g.bridge.challenger ? 20000 : 8000 };
+    if (g.phase === 'bridge') timerSpec = { deadline: g.bridge.deadline, total: S.room.teams ? (g.bridge.challenger ? 60000 : 20000) : g.bridge.challenger ? 20000 : 8000 };
     else if (g.phase === 'quiz') timerSpec = { deadline: g.quiz.deadline, total: 25000 };
     else if (g.phase === 'erkam') timerSpec = { deadline: g.erkam.deadline, total: 20000 };
     else if (g.turnDeadline) timerSpec = { deadline: g.turnDeadline, total: 10000 };
@@ -660,12 +725,16 @@
     const myId = S.me.id;
     let actions = '';
     if (!b.challenger) {
-      actions = b.pid !== myId && myPlayer() ? '<button class="btn primary" data-a="challenge">Senet göster!</button>' : '<span class="muted">İtiraz süresi işliyor.</span>';
+      if (S.room.teams) {
+        // Tahtada her takımın kendi itiraz düğmesi var.
+        const others = S.room.teams.filter((id) => id !== b.pid);
+        actions = `<span class="muted">Senet göster! İtiraz eden takım dokunsun:</span>${others.map((id) => `<button class="btn" data-a="ch:${id}">${esc(nameOf(id))}</button>`).join('')}`;
+      } else actions = b.pid !== myId && myPlayer() ? '<button class="btn primary" data-a="challenge">Senet göster!</button>' : '<span class="muted">İtiraz süresi işliyor.</span>';
     } else {
       const votes = Object.values(b.votes);
       const yes = votes.filter(Boolean).length;
-      const info = `<span class="muted">${esc(nameOf(b.challenger))} itiraz etti. ${b.referee ? 'Hakem karar veriyor.' : `Geçerli ${yes}, geçersiz ${votes.length - yes}.`}</span>`;
-      if (b.referee && S.me.role === 'teacher') actions = '<button class="btn primary" data-a="ref1">Geçerli</button><button class="btn" data-a="ref0">Geçersiz</button>';
+      const info = `<span class="muted">${esc(nameOf(b.challenger))} itiraz etti. ${b.referee ? (S.room.teams ? 'Öğretmen karar versin.' : 'Hakem karar veriyor.') : `Geçerli ${yes}, geçersiz ${votes.length - yes}.`}</span>`;
+      if (b.referee && (S.me.role === 'teacher' || S.room.teams)) actions = '<button class="btn primary" data-a="ref1">Geçerli</button><button class="btn" data-a="ref0">Geçersiz</button>';
       else if (!b.referee && b.voters.includes(myId) && !(myId in b.votes)) actions = '<button class="btn primary" data-a="v1">Geçerli</button><button class="btn" data-a="v0">Geçersiz</button>';
       actions = info + '<div class="row">' + actions + '</div>';
     }
@@ -678,6 +747,7 @@
           (x.onclick = () => {
             const a = x.dataset.a;
             if (a === 'challenge') act({ type: 'challenge' });
+            else if (a.startsWith('ch:')) act({ type: 'challenge', as: a.slice(3) });
             else if (a.startsWith('ref')) act({ type: 'referee', valid: a === 'ref1' });
             else act({ type: 'vote', valid: a === 'v1' });
           })
@@ -707,7 +777,7 @@
       key = 'over:' + g.winner.id + ':' + g.log[g.log.length - 1]?.t + ':' + S.room.members.map((m) => m.score).join(',');
       const w = g.winner;
       const back = S.room.local ? 'Menüye dön' : 'Lobiye dön';
-      html = `<h3>${w.id === S.me.id ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı'}</h3>
+      html = `<h3>${w.id === S.me.id && !S.room.teams ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı'}</h3>
         <p class="muted">Diğerlerinin elinde kalan kartlar ${w.points} puan etti.</p>${scoresTable(w.id)}
         ${isHost() ? `<div class="row"><button class="btn primary" id="nextRound">Yeni el</button><button class="btn" id="toLobby">${back}</button></div>` : '<p class="muted">Yeni eli oda kurucusu başlatacak.</p>'}`;
       bind = (box) => {

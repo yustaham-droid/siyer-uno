@@ -86,6 +86,9 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
 - Ana menü: botlarla oyna, arkadaşlarla oyna, kart albümü, kurallar, ayarlar.
 - Tahta modu (Ayarlar, `/tahta` ya da `/oyna?tahta=1`): akıllı tahta ve projeksiyon için yazı, kart ve düğmeleri büyütür. `?tahta=0` kapatır.
 - Botlarla oyun cihazın içinde çalışır; botlar köprülere ara sıra “Senet göster!” der.
+- Tahtada takımlarla: 2-6 takım aynı ekranda sırayla oynar (telefon gerekmez). Sıra değişince masa perdelenir,
+  takım dokununca kartlarını görür. Köprü itirazına takımlar kendi adına dokunur, kararı öğretmen verir
+  (itiraz süresi 20 sn, karar süresi 60 sn). Test: `node test/teams.test.js`.
 - Çevrimiçi oda: 2-8 kişi (5+ oyuncuda çift deste), bot eklenebilir, öğretmen-hakem modu.
 - Tüm klasik ve bonus kartlar, Siyer Köprüsü, OKU!/Yakala, Hilfülfudul ve Hira soruları, Hız Modu,
   puan tablosu ve rütbeler.

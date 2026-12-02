@@ -111,6 +111,7 @@
         </div>
         <nav class="menu-list">
           <button class="menu-item primary" id="mPlayBots"><b>Botlarla oyna</b><small>İnternet gerekmez. 1-5 rakip.</small></button>
+          <button class="menu-item" id="mTeams"><b>Tahtada takımlarla</b><small>Telefon gerekmez. Takımlar sırayla tahtaya gelir.</small></button>
           <button class="menu-item" id="mOnline"><b>Arkadaşlarla oyna</b><small>Oda kur ya da kodla katıl.</small></button>
           <button class="menu-item" id="mAlbum"><b>Kart albümü</b><small>123 kartın hepsi ve ne işe yaradıkları.</small></button>
           <button class="menu-item" id="mRules"><b>Nasıl oynanır</b><small>Kurallar, köprüler, özel kartlar.</small></button>
@@ -254,6 +255,14 @@
     <div id="bridgeBanner" class="banner paper hidden"></div>
   </section>
 
+  <div id="cover" class="cover hidden" role="dialog" aria-modal="true" aria-labelledby="coverName">
+    <div class="cover-box">
+      <p class="cover-kicker">Sıra</p>
+      <h2 id="coverName"></h2>
+      <p>Takım tahtaya gelsin. Kartlar dokununca açılır.</p>
+      <button class="btn primary" id="coverBtn">Kartları göster</button>
+    </div>
+  </div>
   <div id="modal" class="modal hidden"><div class="modal-box paper" id="modalBox"></div></div>
   <div id="rules" class="modal hidden"><div class="modal-box paper rules-box"><button class="close rules-close" aria-label="Kapat">✕</button><div id="rulesContent"></div></div></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>

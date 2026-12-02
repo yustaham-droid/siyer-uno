@@ -143,6 +143,8 @@ section h2 { font-family: var(--serif); font-size: clamp(2rem, 3.6vw, 2.7rem); l
 
 /* Sınıfta */
 .class-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 56px; align-items: center; }
+.class-sub { margin: 30px 0 0; font-family: var(--serif); font-size: 1.25rem; color: var(--cream); }
+.class-sub + .class-list { margin-top: 12px; }
 .class-list { margin: 28px 0 0; padding: 0 0 0 1.3em; display: grid; gap: 14px; color: #ddd2bf; }
 .class-list li::marker { color: var(--gold); font-family: var(--serif); font-weight: 700; }
 .class-list b { color: var(--cream); }
