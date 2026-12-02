@@ -48,8 +48,8 @@ imzalaman gerekir. Play Console'da “Play Uygulama İmzalama” açık kalsın.
 
 1. **Paket adı:** `com.siyeruno.app`. İlk yüklemeden sonra değiştirilemez; istersen
    `android/app/build.gradle.kts` içindeki `applicationId` satırını kendi adınla değiştir.
-2. **Sunucu adresi:** Çevrimiçi mod için sunucuyu internete koy (aşağıda), adresini `public/config.js` içine yaz
-   ve paketi yeniden üret. Yazmazsan oyuncular adresi uygulamanın Ayarlar bölümünden girer.
+2. **Sunucu adresi:** Uygulama `public/config.js` içindeki Render adresine bağlanır (aşağıda). Adres değişirse
+   orayı güncelleyip paketi yeniden üret. Oyuncular Ayarlar’dan başka bir sunucu da girebilir.
 3. **Gizlilik politikası:** Play, bir gizlilik politikası adresi ister. `public/gizlilik.html` hazır
    (içindeki e-posta yerini doldur); sunucu açıkken `https://SUNUCU/gizlilik.html` adresinde yayınlanır.
 4. **Hedef kitle:** Oyun 13 yaş altını da kapsadığı için Play Console'daki *Hedef kitle ve içerik* bölümünde
@@ -59,12 +59,19 @@ imzalaman gerekir. Play Console'da “Play Uygulama İmzalama” açık kalsın.
 Web dosyalarını değiştirdikten sonra: `npm run build`, ardından `.\imzala.ps1` (ya da deneme için
 `npm run android:debug`).
 
-## Sunucuyu internete koymak
+## Çevrimiçi sunucu (Render)
 
-Herhangi bir Node barındırma hizmetine olduğu gibi yüklenebilir. Örnek: **Render.com**
-1. Bu klasörü bir GitHub deposuna yükle (`.gitignore` gereksizleri dışarıda bırakır).
-2. Render → *New Web Service* → depoyu seç. Build: `npm install`, Start: `npm start`.
-3. Verilen `https://…onrender.com` adresini `public/config.js` içine yaz.
+Sunucu yayında: **https://siyer-uno.onrender.com** (Render, ücretsiz plan, Frankfurt).
+Ayarlar `render.yaml` dosyasında; kod `github.com/yustaham-droid/siyer-uno` deposundan çekiliyor.
+Android uygulaması bu adrese `public/config.js` üzerinden bağlanır.
+
+- **Güncelleme yayınlamak:** `git push`, sonra Render panelinde servis sayfasında
+  *Manual Deploy → Deploy latest commit*. (Servis herkese açık depo adresiyle kuruldu; her push'ta
+  kendiliğinden yayınlansın istersen Render'a GitHub hesabını bağla.)
+- **Uyku:** Ücretsiz sunucu 15 dakika kimse bağlanmazsa uyur; ilk bağlantıda uyanması yaklaşık bir dakika
+  sürer. Oyun bu sırada “Sunucu uykudaysa uyanması bir dakika kadar sürebilir” der. Uyanınca normal çalışır.
+- **Odalar bellekte tutulur:** Sunucu uyuyunca ya da yeniden başlayınca açık odalar silinir.
+- **Depo görünürlüğü:** Depoyu özele çevirirsen Render kodu çekemez; önce Render'a GitHub hesabını bağla.
 
 ## Oyun içi özellikler
 
