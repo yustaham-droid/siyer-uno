@@ -60,6 +60,12 @@ imzalaman gerekir. Play Console'da “Play Uygulama İmzalama” açık kalsın.
 Web dosyalarını değiştirdikten sonra: `npm run build`, ardından `.\imzala.ps1` (ya da deneme için
 `npm run android:debug`).
 
+## İnternetsiz kopya (USB bellek)
+
+Okul ağı siteyi engellerse: `python scripts/make_usb.py` → `store/SiyerUno-USB/` klasörü ve `store/SiyerUno-USB.zip`.
+Klasörü USB belleğe kopyala, tahtada `Siyer-Uno TAHTA.html` dosyasını aç. Botlarla ve takımlarla oyun internetsiz çalışır;
+çevrimiçi oda için internet gerekir. Oyunu değiştirdikten sonra betiği yeniden çalıştır.
+
 ## Çevrimiçi sunucu (Render)
 
 Sunucu yayında: **https://siyer-uno.onrender.com** (Render, ücretsiz plan, Frankfurt).
