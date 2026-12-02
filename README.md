@@ -7,7 +7,8 @@ Kart görselleri Canva'daki **“SİYER-UNO Kart”** tasarımından (123 kart),
 
 | | Ne gerekir |
 | --- | --- |
-| **Tarayıcıda** (sınıf, bilgisayar) | `npm start`, sonra `http://localhost:3000` |
+| **Web sitesi** | https://siyer-uno.onrender.com (ana sayfa tanıtım, oyun `/oyna` adresinde) |
+| **Tarayıcıda, kendi bilgisayarında** | `npm start`, sonra `http://localhost:3000` |
 | **Android uygulaması** (Play Store) | `store/` klasöründeki paket; botlarla oyun internetsiz çalışır |
 | **Çevrimiçi odalar** | Sunucunun internette ya da okul ağında açık olması |
 
@@ -73,6 +74,13 @@ Android uygulaması bu adrese `public/config.js` üzerinden bağlanır.
 - **Odalar bellekte tutulur:** Sunucu uyuyunca ya da yeniden başlayınca açık odalar silinir.
 - **Depo görünürlüğü:** Depoyu özele çevirirsen Render kodu çekemez; önce Render'a GitHub hesabını bağla.
 
+## Web sitesi
+
+Ana adres (`/`) tanıtım sayfasıdır: `site/index.html` ve `site/site.css`, görseller `site/img/`.
+Oyun `/oyna` adresinde açılır. Eski davet bağlantıları (`/?oda=KOD`) kendiliğinden `/oyna?oda=KOD`'a gider.
+Sayfadaki gece sahnesi `public/index.html`'deki sahneyle aynıdır; sahneyi değiştirirsen ikisini birlikte güncelle.
+Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?demo=bots`).
+
 ## Oyun içi özellikler
 
 - Ana menü: botlarla oyna, arkadaşlarla oyna, kart albümü, kurallar, ayarlar.
@@ -93,6 +101,7 @@ Değiştirdikten sonra `npm run build` (uygulama için) ve sunucuyu yeniden baş
 | `cards.js` | Deste: Canva sayfa no ↔ kart eşlemesi |
 | `game.js` | Oyun kuralları (sunucuda ve uygulamada aynı motor) |
 | `server.js` | Express + Socket.IO sunucusu, odalar |
+| `site/` | Tanıtım sitesi (ana adres) |
 | `public/` | Arayüz: `index.html` (sahne SVG'si dahil), `client.js`, `local.js` (botlu masa), `style.css`, `scene.css` |
 | `public/engine.js` | `npm run build` ile üretilir, elle düzenleme |
 | `android/` | Android projesi (WebView, ek kütüphane yok) |

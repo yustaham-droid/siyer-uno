@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Siyer-Uno: Peygamberimizin hayatını kartlarla oyna</title>
+  <meta name="description" content="6. sınıf Peygamberimizin Hayatı ünitesi için Uno tarzı kart oyunu. 123 kart, Siyer Köprüsü, sınıfça çevrimiçi oda. Tarayıcıda oynanır, kurulum gerekmez." />
+  <meta name="theme-color" content="#120e1c" />
+  <meta property="og:title" content="Siyer-Uno" />
+  <meta property="og:description" content="Peygamberimizin hayatını kartlarla anlatan oyun. Tarayıcıda, botlarla ya da sınıfça." />
+  <meta property="og:image" content="/site/img/paylasim.png" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="preload" as="image" href="/cards/p26.webp" />
+  <link rel="stylesheet" href="/site/site.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="/">Siyer-Uno</a>
+    <nav aria-label="Bölümler">
+      <a href="#donemler">Dönemler</a>
+      <a href="#kopru">Köprü</a>
+      <a href="#kartlar">Özel kartlar</a>
+      <a href="#sinif">Sınıfta</a>
+    </nav>
+    <a class="btn btn-small" href="/oyna">Oyna</a>
+  </header>
+
+  <section class="hero">
+    <div class="scene" aria-hidden="true">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#090c1f" />
+          <stop offset=".42" stop-color="#17183a" />
+          <stop offset=".66" stop-color="#3b2748" />
+          <stop offset=".8" stop-color="#8a4a4c" />
+          <stop offset=".9" stop-color="#d0804f" />
+        </linearGradient>
+        <radialGradient id="dawn" cx=".5" cy="1" r=".6">
+          <stop offset="0" stop-color="#f2b46a" stop-opacity=".55" />
+          <stop offset="1" stop-color="#f2b46a" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="moonGlow">
+          <stop offset="0" stop-color="#fff1c9" stop-opacity=".35" />
+          <stop offset="1" stop-color="#fff1c9" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="caveGlow">
+          <stop offset="0" stop-color="#ffd27a" stop-opacity=".95" />
+          <stop offset=".35" stop-color="#ffb347" stop-opacity=".45" />
+          <stop offset="1" stop-color="#ffb347" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="dune1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a2c35" />
+          <stop offset="1" stop-color="#2a1920" />
+        </linearGradient>
+        <linearGradient id="dune2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2b1a21" />
+          <stop offset="1" stop-color="#150d12" />
+        </linearGradient>
+        <mask id="crescent">
+          <rect width="1600" height="900" fill="#fff" />
+          <circle cx="1292" cy="150" r="34" fill="#000" />
+        </mask>
+        <!-- Deve silueti (sağa yürüyor), 100x72 kutu -->
+        <path id="camel" d="M14 38C18 27 29 22 38 25C43 13 58 12 63 26C67 29 71 31 74 29C77 23 79 15 83 11C86 8 92 8 95 12L99 15L97 19C93 18 90 18 89 20C87 28 85 37 79 43L79 46L77 70L73.5 70L72.5 50L69 50L68.5 70L65 70L63.5 51C52 55 37 55 30 50L30 70L26.5 70L25 52L22.5 52L21 70L17.5 70L16 47C13 46 12 50 10.5 57L9 56C10.5 48 12 42 14 38Z" />
+        <!-- Yolcu: baş, cübbe, asa -->
+        <g id="walker">
+          <circle cx="10" cy="6" r="4.2" />
+          <path d="M5 11Q10 9 15 11L17 40L3 40Z" />
+          <rect x="18" y="4" width="1.6" height="37" rx=".8" />
+        </g>
+        <!-- Yük denkleri: devenin sırtına -->
+        <path id="pack" d="M33 26Q48 9 64 26L66 33Q49 24 31 33Z" />
+        <g id="rider"><circle cx="50" cy="1" r="4.4" /><path d="M44 6Q50 4 56 6L60 26L40 26Z" /></g>
+      </defs>
+
+      <rect width="1600" height="900" fill="url(#sky)" />
+      <rect y="500" width="1600" height="400" fill="url(#dawn)" />
+      <g id="stars"></g>
+
+      <circle cx="1270" cy="160" r="120" fill="url(#moonGlow)" />
+      <circle cx="1270" cy="160" r="40" fill="#f6e7c1" mask="url(#crescent)" />
+
+      <!-- Uzak dağlar; soldaki sivri tepe Nur Dağı -->
+      <path fill="#2a2147" d="M0 600L90 560L170 585L260 520L330 470L372 430L398 392L420 372L440 395L470 440L520 480L600 505L690 470L780 500L880 455L980 490L1080 460L1180 500L1290 470L1400 510L1500 480L1600 520V900H0Z" />
+      <circle cx="414" cy="404" r="38" fill="url(#caveGlow)" />
+      <path fill="#ffd98a" d="M410 400q4 -6 8 0v6h-8z" />
+      <path fill="#221a3b" d="M0 650L120 610L230 640L340 590L430 615L540 580L660 620L760 590L860 625L980 600L1100 635L1220 600L1340 630L1460 605L1600 640V900H0Z" />
+
+      <!-- Vadideki şehir: düz damlı evler ve Kâbe -->
+      <g fill="#181226">
+        <path d="M640 640h40v-26h22v-14h30v40h18v-20h34v20h26v-32h44v-12h12v12h20v32h24v-24h30v24h28v-18h36v18h40v30H640z" />
+        <rect x="808" y="606" width="30" height="30" />
+      </g>
+      <rect x="808" y="616" width="30" height="3" fill="#b88a3a" opacity=".85" />
+      <g fill="#f0b45a">
+        <rect x="660" y="648" width="4" height="5" opacity=".8" /><rect x="712" y="622" width="4" height="5" opacity=".6" />
+        <rect x="752" y="630" width="4" height="5" opacity=".9" /><rect x="872" y="612" width="4" height="5" opacity=".7" />
+        <rect x="912" y="642" width="4" height="5" opacity=".8" /><rect x="968" y="640" width="4" height="5" opacity=".6" />
+        <rect x="1012" y="650" width="4" height="5" opacity=".9" /><rect x="944" y="626" width="4" height="5" opacity=".5" />
+      </g>
+
+      <!-- Kum tepeleri -->
+      <path fill="url(#dune1)" d="M0 720C160 660 300 650 460 690C620 730 760 700 900 668C1060 632 1220 650 1380 690C1480 714 1550 716 1600 706V900H0Z" />
+      <path fill="url(#dune2)" d="M0 800C200 742 380 752 560 790C740 828 900 812 1080 770C1260 728 1440 742 1600 780V900H0Z" />
+      <!-- Kervan ön plandaki tepenin sırtında, önde yolcu -->
+      <g fill="#120b10">
+        <g transform="translate(1048 708) scale(.72)"><use href="#camel" /></g>
+        <g transform="translate(1146 694) scale(.85)"><use href="#camel" /><use href="#pack" /></g>
+        <g transform="translate(1244 687) scale(.85)"><use href="#camel" /><use href="#pack" /></g>
+        <g transform="translate(1340 686) scale(.85)"><use href="#camel" /><use href="#rider" /></g>
+        <use href="#walker" transform="translate(1452 706) scale(1.1)" />
+        <path d="M1418 720Q1436 728 1455 716" fill="none" stroke="#120b10" stroke-width="1.6" />
+      </g>
+    </svg>
+  </div>
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <p class="kicker">Din Kültürü 6. sınıf · Peygamberimizin Hayatı</p>
+        <h1 class="logo">Siyer-Uno</h1>
+        <div class="rule" aria-hidden="true"><span></span><svg viewBox="0 0 20 20"><path d="M10 1l2.6 4.4L17.6 4l-1.4 5L20 10l-3.8 1 1.4 5-5-1.4L10 19l-2.6-4.4L2.4 16l1.4-5L0 10l3.8-1-1.4-5 5 1.4z"/></svg><span></span></div>
+        <p class="lead">Bildiğin Uno, bir farkla: her kartta Siyer'den bir olay, kişi ya da yer var ve kartı oynarken onu söylüyorsun. Fil Vakası'ndan Akabe Biatları'na kadar ünitenin tamamı 123 kartlık destede.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/oyna">Tarayıcıda oyna</a>
+          <a class="btn btn-ghost" href="#sinif">Sınıfla oynamak</a>
+        </div>
+        <p class="note">Kurulum ve üyelik yok. Bilgisayarda, tablette ve telefonda çalışır.</p>
+      </div>
+      <div class="fan" aria-hidden="true">
+        <img src="/cards/p26.webp" alt="" width="420" height="300" />
+        <img src="/cards/p1.webp" alt="" width="420" height="300" />
+        <img src="/cards/p38.webp" alt="" width="420" height="300" />
+        <img src="/cards/p45.webp" alt="" width="420" height="300" />
+        <img src="/cards/p20.webp" alt="" width="420" height="300" />
+      </div>
+    </div>
+  </section>
+
+  <section id="donemler" class="paper">
+    <div class="wrap">
+      <h2>Dört renk, dört dönem</h2>
+      <p class="section-lead">Renkler rastgele seçilmedi. Her renk Peygamberimizin hayatından bir dönemi anlatıyor; aynı renkten kart oynamak, aynı dönemde kalmak demek.</p>
+      <ol class="eras">
+        <li class="era" style="--c: var(--red)">
+          <img src="/cards/p1.webp" alt="Kırmızı 0, Fil Vakası kartı" width="420" height="300" loading="lazy" />
+          <h3><span class="dot"></span>Nur Kuşağı</h3>
+          <p class="era-time">Doğum ve çocukluk</p>
+          <p class="era-list">Fil Vakası, Âmine, Halime, Abdülmuttalib, Ebu Talib, Şam Yolculuğu</p>
+        </li>
+        <li class="era" style="--c: var(--blue)">
+          <img src="/cards/p22.webp" alt="Mavi 0, El-Emin kartı" width="420" height="300" loading="lazy" />
+          <h3><span class="dot"></span>Emanet Kuşağı</h3>
+          <p class="era-time">Gençlik ve ticaret</p>
+          <p class="era-list">El-Emin, Hılfü'l-Fudûl, Hz. Hatice ile Evlilik, Kâbe'nin Onarımı, Hacerü'l-Esved</p>
+        </li>
+        <li class="era" style="--c: var(--green)">
+          <img src="/cards/p32.webp" alt="Yeşil 0, Hira Mağarası kartı" width="420" height="300" loading="lazy" />
+          <h3><span class="dot"></span>Vahiy Kuşağı</h3>
+          <p class="era-time">İlk vahiy ve ilk Müslümanlar</p>
+          <p class="era-list">Hira Mağarası, Oku Emri, Cebrâil, Erkam'ın Evi, Hz. Ebû Bekir, Zeyd b. Hârise</p>
+        </li>
+        <li class="era" style="--c: var(--yellow)">
+          <img src="/cards/p42.webp" alt="Sarı 0, Boykot kartı" width="420" height="300" loading="lazy" />
+          <h3><span class="dot"></span>Sabır Kuşağı</h3>
+          <p class="era-time">Zorluklar ve hicrete hazırlık</p>
+          <p class="era-list">Boykot, Habeşistan Hicreti, Hüzün Yılı, Tâif Yolculuğu, Akabe Biatları</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="kopru" class="table">
+    <div class="wrap">
+      <h2>Siyer Köprüsü</h2>
+      <p class="section-lead">Elindeki kart ne renge ne sayıya uyuyor mu? İki kartı bağlayan doğru bir cümle kurarsan yine de oynayabilirsin.</p>
+
+      <figure class="bridge">
+        <div class="bridge-card">
+          <img src="/cards/p25.webp" alt="Mavi 3, Hatice ile Ticaret kartı" width="420" height="300" loading="lazy" />
+          <span>Ortadaki kart</span>
+        </div>
+        <figcaption class="bridge-strip">
+          <span class="strip-label">Köprü cümlesi</span>
+          “Hz. Hatice, ticarette dürüstlüğünü gördüğü Peygamberimize ilk iman eden kişi oldu.”
+        </figcaption>
+        <div class="bridge-card">
+          <img src="/cards/p34.webp" alt="Yeşil 2, Hz. Hatice'nin İmanı kartı" width="420" height="300" loading="lazy" />
+          <span>Oynanan kart</span>
+        </div>
+      </figure>
+
+      <ol class="steps">
+        <li><b>Cümleni yaz, kartı oyna.</b> Cümle masadaki herkese görünür.</li>
+        <li><b>Biri “Senet göster!” diyebilir.</b> İtiraz için 8 saniye var.</li>
+        <li><b>Masa oylar.</b> Öğretmen hakemse karar onun. Köprü tutarsa itiraz eden 1 kart çeker; tutmazsa kartın eline döner ve 2 kart çekersin.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="kartlar" class="paper">
+    <div class="wrap">
+      <h2>Özel kartlar da dönemden gelir</h2>
+      <p class="section-lead">Uno'daki +2, Atla ve Joker burada Siyer'den birer olay. Yedi bonus kart ise oyuna yeni hamleler katıyor; istersen oda ayarlarından kapatabilirsin.</p>
+
+      <h3 class="group">Renkli eylem kartları</h3>
+      <ul class="specials">
+        <li><img src="/cards/p16.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Tefekkür (+2)</b><p>Sıradaki 2 kart çeker. Üstüne +2 ile katlanabilir.</p></div></li>
+        <li><img src="/cards/p53.webp" alt="" width="420" height="300" loading="lazy" /><div><b>3 Gün Vefa</b><p>Sıradaki oyuncu bir tur bekler.</p></div></li>
+        <li><img src="/cards/p52.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Hicret Yolu</b><p>Oyunun yönünü tersine çevirir.</p></div></li>
+      </ul>
+
+      <h3 class="group">Jokerler</h3>
+      <ul class="specials">
+        <li><img src="/cards/p17.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Kâbe Hakemliği</b><p>Rengi sen seçersin.</p></div></li>
+        <li><img src="/cards/p18.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Hilfülfudul (+4)</b><p>Renk değiştirir, 4 kart çektirir. Cezayı alan bir Siyer sorusunu doğru cevaplarsa ceza 1 karta düşer.</p></div></li>
+        <li><img src="/cards/p19.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Mekke'nin Fethi</b><p>Genel af: üst üste binmiş bütün +2 ve +4 cezalarını siler. Ceza yoksa renk jokeri olur.</p></div></li>
+      </ul>
+
+      <h3 class="group">Bonus kartları</h3>
+      <ul class="specials">
+        <li><img src="/cards/p20.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Hira Tefekkürü</b><p>Bir Siyer sorusu gelir. Bilirsen 1 kart çekip yeniden oynarsın, bilemezsen sıra geçer.</p></div></li>
+        <li><img src="/cards/p21.webp" alt="" width="420" height="300" loading="lazy" /><div><b>El-Emin Mührü</b><p>Seçtiğin rakibin elini kısa bir süre görürsün.</p></div></li>
+        <li><img src="/cards/p11.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Hılm Kalkanı</b><p>Sana gelecek ilk cezayı boşa çıkarır. Bekleyen bir cezaya karşı da oynanabilir.</p></div></li>
+        <li><img src="/cards/p12.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Kervan Takası</b><p>Seçtiğin oyuncuyla bakmadan birer kart değişirsiniz.</p></div></li>
+        <li><img src="/cards/p13.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Erkam'ın Evi</b><p>Destenin üstündeki 3 karta bakar, birini alırsın. Kalanlar alta gider.</p></div></li>
+        <li><img src="/cards/p14.webp" alt="" width="420" height="300" loading="lazy" /><div><b>Hüzün Yılı</b><p>Sıradaki oyuncu hem bir tur bekler hem 1 kart çeker.</p></div></li>
+        <li><img src="/cards/p15.webp" alt="" width="420" height="300" loading="lazy" /><div><b>İsrâ Yıldızı</b><p>Elinde ortadaki kartın aynısı varsa sıranı beklemeden ikisini birlikte oynarsın.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="sinif" class="night">
+    <div class="wrap class-grid">
+      <div>
+        <h2>Sınıfta oynamak</h2>
+        <ol class="class-list">
+          <li>Öğretmen <b>Arkadaşlarla oyna</b> bölümünden bir oda kurar ve 4 harfli kodu tahtaya yazar.</li>
+          <li>Öğrenciler bu siteyi açıp <b>Oyna</b>'ya basar ve kodu girer. Bir odada 2 ile 8 oyuncu olur; eksik yere bot eklenebilir.</li>
+          <li>Oda kurarken <b>öğretmen-hakem</b> seçersen sen oynamazsın, köprü itirazlarında son sözü sen söylersin.</li>
+          <li><b>Hız Modu</b>'nda her hamle için 10 saniye var. Eli bitiren, rakiplerin elinde kalan kartların puanını alır. İki galibiyette Sahabi, beşte Siyer Üstadı olunur.</li>
+        </ol>
+        <p class="aside"><b>Dersten önce bir kez açın.</b> Sunucu ücretsiz planda çalışıyor ve 15 dakika kimse girmezse uyuyor. Uyanması bir dakika kadar sürebilir. Botlarla oyun internet bağlantısı kopsa da devam eder.</p>
+      </div>
+      <div class="shots">
+        <img class="shot-wide" src="/site/img/oyun.webp" alt="Oyun masası: ortada açık kart, altta oyuncunun eli, yanda masada olanların listesi" width="1280" height="760" loading="lazy" />
+        <img class="shot-phone" src="/site/img/telefon.webp" alt="Telefonda oyun ekranı" width="540" height="1080" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap foot-cta">
+      <h2>Masa hazır.</h2>
+      <a class="btn btn-primary" href="/oyna">Tarayıcıda oyna</a>
+    </div>
+    <svg class="caravan" viewBox="0 0 1600 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path fill="#2a1920" d="M0 150C200 100 380 108 560 138C740 168 900 156 1080 122C1260 88 1440 100 1600 130V240H0Z" />
+      <g fill="#120b10">
+        <g transform="translate(600 104) scale(.72)"><use href="#camel" /></g>
+        <g transform="translate(694 96) scale(.85)"><use href="#camel" /><use href="#pack" /></g>
+        <g transform="translate(790 98) scale(.85)"><use href="#camel" /><use href="#rider" /></g>
+        <use href="#walker" transform="translate(898 112) scale(1.1)" />
+      </g>
+    </svg>
+    <div class="foot-bar">
+      <div class="wrap foot-row">
+        <p>Siyer-Uno. Kart tasarımları “SİYER-UNO Kart”tan, kurallar <i>Genişletilmiş Oyun Rehberi</i>'nden. Reklam ve üyelik yok.</p>
+        <nav aria-label="Alt bağlantılar"><a href="/oyna">Oyna</a><a href="/gizlilik.html">Gizlilik</a></nav>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Gökyüzüne yıldız serp (her açılışta aynı dizilim).
+    (function () {
+      const g = document.getElementById('stars');
+      if (!g) return;
+      let s = 11, h = '';
+      const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 170; i++) {
+        const tw = i % 9 === 0 ? ` class="tw" style="animation-delay:${(r() * 5).toFixed(2)}s"` : '';
+        h += `<circle${tw} cx="${(r() * 1600).toFixed(1)}" cy="${(r() * 520 * r() + 10).toFixed(1)}" r="${(0.5 + r() * 1.3).toFixed(2)}" fill="#fff6e0" opacity="${(0.3 + r() * 0.6).toFixed(2)}"/>`;
+      }
+      g.innerHTML = h;
+    })();
+  </script>
+</body>
+</html>

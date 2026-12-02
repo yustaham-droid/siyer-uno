@@ -49,7 +49,7 @@ def shot(url, out, w, h, scale=1, wait=4000):
 
 shot('file:///' + fpath.replace('\\', '/'), os.path.join(STORE, 'feature-1024x500.png'), 1024, 500)
 # Telefon ekran görüntüleri: 540x1200 dp, 2 kat ölçek -> 1080x2400 piksel. (Başsız Chrome 500 pikselden dar pencere açmıyor.)
-shot(BASE + '/', os.path.join(STORE, 'ekran-1-menu.png'), 540, 1200, 2)
-shot(BASE + '/?demo=bots', os.path.join(STORE, 'ekran-2-oyun.png'), 540, 1200, 2, 8000)
-shot(BASE + '/?demo=album', os.path.join(STORE, 'ekran-3-album.png'), 540, 1200, 2)
-shot(BASE + '/?demo=bots', os.path.join(STORE, 'ekran-4-oyun-yatay.png'), 1200, 540, 2, 6000)
+shot(BASE + '/oyna', os.path.join(STORE, 'ekran-1-menu.png'), 540, 1200, 2)
+shot(BASE + '/oyna?demo=bots', os.path.join(STORE, 'ekran-2-oyun.png'), 540, 1200, 2, 8000)
+shot(BASE + '/oyna?demo=album', os.path.join(STORE, 'ekran-3-album.png'), 540, 1200, 2)
+shot(BASE + '/oyna?demo=bots', os.path.join(STORE, 'ekran-4-oyun-yatay.png'), 1200, 540, 2, 6000)

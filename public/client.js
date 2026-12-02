@@ -429,7 +429,7 @@
 
   // ---------- lobi ----------
   $('#copyLink').onclick = () => {
-    const url = serverUrl() + '/?oda=' + code;
+    const url = serverUrl() + '/oyna?oda=' + code;
     navigator.clipboard?.writeText(url).then(() => toast('Kopyalandı. ' + url), () => toast(url));
   };
   $('#addBot').onclick = () => send('addBot');

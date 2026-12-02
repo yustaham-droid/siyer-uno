@@ -11,7 +11,18 @@ const PORT = process.env.PORT || 3000;
 const app = express();
 // Kart görselleri değişmez, uzun önbellek; arayüz dosyaları her açılışta kontrol edilir.
 app.use('/cards', express.static(path.join(__dirname, 'public', 'cards'), { maxAge: '7d' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
+// Ana adres tanıtım sitesi, oyun /oyna'da. Eski davet bağlantıları (/?oda=KOD) oyuna yönlenir.
+app.get('/', (req, res) => {
+  if (req.query.oda || req.query.demo) return res.redirect('/oyna' + req.originalUrl.slice(1));
+  res.sendFile(path.join(__dirname, 'site', 'index.html'));
+});
+app.get('/oyna', (req, res) => {
+  // /oyna/ ile gelinirse göreli dosya yolları bozulur; eğik çizgisiz adrese yönlendir.
+  if (req.path.endsWith('/')) return res.redirect(301, '/oyna' + req.originalUrl.slice(6));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+app.use('/site', express.static(path.join(__dirname, 'site'), { maxAge: 0 }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0, index: false }));
 app.get('/healthz', (_req, res) => res.send('ok')); // Render sağlık kontrolü
 app.get('/meta.json', (_req, res) => res.json({ EFFECT_TEXT, COLOR_TR, BELT_TR }));
 const server = http.createServer(app);
