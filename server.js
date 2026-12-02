@@ -21,6 +21,8 @@ app.get('/oyna', (req, res) => {
   if (req.path.endsWith('/')) return res.redirect(301, '/oyna' + req.originalUrl.slice(6));
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+// Akıllı tahta için kısa adres: tahta modunu açıp oyuna götürür.
+app.get('/tahta', (_req, res) => res.redirect('/oyna?tahta=1'));
 app.use('/site', express.static(path.join(__dirname, 'site'), { maxAge: 0 }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0, index: false }));
 app.get('/healthz', (_req, res) => res.send('ok')); // Render sağlık kontrolü
