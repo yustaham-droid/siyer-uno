@@ -193,3 +193,42 @@ body { background: #120e1c; }
   .banner .card { --cw: 80px; }
   .modal-box { max-height: 94vh; padding: 16px; }
 }
+
+/* --- Tahta modu: akıllı tahta / projeksiyon. Yazılar rem ile büyür, piksel ölçüler burada. --- */
+html.board { font-size: 23px; --cw: clamp(100px, min(20vh - 12px, 14vw), 260px); }
+html.board body { font-size: 22px; }
+html.board .btn { min-height: 56px; padding: 0 22px; border-radius: 10px; }
+html.board .btn.small { min-height: 44px; padding: 0 16px; }
+html.board .text-btn, html.board .link-btn { min-height: 52px; }
+html.board .field input, html.board .code-input { height: 60px; padding: 0 16px; }
+html.board .check input { width: 26px; height: 26px; margin-top: 2px; flex: none; }
+html.board .seg button { min-height: 60px; }
+html.board .modal-box { width: min(820px, 100%); padding: 34px; }
+html.board .rules-box { width: min(1080px, 100%); padding: 40px 48px; }
+html.board .sheet { width: min(940px, 100%); }
+html.board .members li { min-height: 64px; }
+html.board .members select { height: 48px; }
+html.board .members .x { width: 48px; }
+html.board .close { width: 56px; height: 56px; }
+html.board .toasts { max-width: min(560px, 90vw); }
+html.board .banner { width: min(900px, 94vw); top: 80px; }
+html.board .menu-wrap { grid-template-columns: minmax(360px, 560px) 1fr; max-width: 1600px; }
+html.board .menu-item { min-height: 88px; padding: 16px 24px; }
+html.board .fan img { width: clamp(220px, 24vw, 420px); }
+/* Masa */
+html.board .topbar { padding: 8px 12px 8px 20px; }
+html.board .opponents { gap: 40px; }
+html.board .opp { min-width: 150px; }
+html.board .opp .stack { scale: 1.45; margin-bottom: 16px; }
+html.board .opp .nm { max-width: 240px; }
+html.board .center { gap: 56px; }
+html.board .center-info { min-width: 240px; }
+html.board .active-color .sw { width: 28px; height: 28px; }
+html.board .card.back .count { font-size: 0.6rem; }
+html.board .status { font-size: 1.15rem; }
+html.board .timer { height: 4px; width: min(560px, 60%); }
+html.board .hand { padding-top: 34px; min-height: calc(var(--cw) * 5 / 7 + 44px); }
+html.board .hand .card.play { translate: 0 -14px; }
+html.board .side { width: min(440px, 27vw); }
+html.board .log { font-size: 0.8rem; }
+.board-check { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule); }

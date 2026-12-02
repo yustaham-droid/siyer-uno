@@ -146,6 +146,7 @@ section h2 { font-family: var(--serif); font-size: clamp(2rem, 3.6vw, 2.7rem); l
 .class-list { margin: 28px 0 0; padding: 0 0 0 1.3em; display: grid; gap: 14px; color: #ddd2bf; }
 .class-list li::marker { color: var(--gold); font-family: var(--serif); font-weight: 700; }
 .class-list b { color: var(--cream); }
+.class-list a { color: var(--cream); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .aside { margin: 28px 0 0; padding: 16px 18px; border-radius: 10px; background: oklch(1 0 0 / 0.05); box-shadow: 0 0 0 1px oklch(1 0 0 / 0.08) inset; font-size: 0.95rem; color: var(--on-dark-2); }
 .aside b { color: var(--cream); }
 .shots { position: relative; padding-bottom: 40px; }

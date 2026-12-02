@@ -84,6 +84,7 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
 ## Oyun içi özellikler
 
 - Ana menü: botlarla oyna, arkadaşlarla oyna, kart albümü, kurallar, ayarlar.
+- Tahta modu (Ayarlar ya da `/oyna?tahta=1`): akıllı tahta ve projeksiyon için yazı, kart ve düğmeleri büyütür. `?tahta=0` kapatır.
 - Botlarla oyun cihazın içinde çalışır; botlar köprülere ara sıra “Senet göster!” der.
 - Çevrimiçi oda: 2-8 kişi (5+ oyuncuda çift deste), bot eklenebilir, öğretmen-hakem modu.
 - Tüm klasik ve bonus kartlar, Siyer Köprüsü, OKU!/Yakala, Hilfülfudul ve Hira soruları, Hız Modu,

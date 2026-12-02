@@ -27,6 +27,16 @@
   const now = () => Date.now() + offset;
   const tokenKey = (c) => 'siyeruno:token:' + c;
   const getStoredName = () => localStorage.getItem('siyeruno:name') || '';
+  // Tahta modu: akıllı tahta ve projeksiyon için her şey büyür. ?tahta=1 ile de açılır (?tahta=0 kapatır).
+  const setBoard = (on) => {
+    localStorage.setItem('siyeruno:tahta', on ? '1' : '0');
+    document.documentElement.classList.toggle('board', on);
+  };
+  {
+    const t = new URLSearchParams(location.search).get('tahta');
+    if (t === '1' || t === '0') setBoard(t === '1');
+    else document.documentElement.classList.toggle('board', localStorage.getItem('siyeruno:tahta') === '1');
+  }
   const label = (c) => {
     if (!c) return '';
     if (c.kind === 'number') return `${COLOR_TR[c.color]} ${c.value}, ${c.name}`;
@@ -308,12 +318,14 @@
          <input id="sServer" placeholder="https://..." value="${esc(localStorage.getItem('siyeruno:server') || '')}" autocomplete="off" inputmode="url" />
        </label>
        <p class="muted small">${isApp ? `Boş bırakırsan ${esc((window.SIYER_CONFIG && window.SIYER_CONFIG.server) || 'varsayılan sunucu')} kullanılır. Okulunuzun kendi sunucusu varsa adresini yaz.` : 'Boş bırakırsan bu sayfanın sunucusu kullanılır.'}</p>
+       <label class="check board-check"><input type="checkbox" id="sBoard" ${document.documentElement.classList.contains('board') ? 'checked' : ''} /><span><b>Tahta modu</b><br />Yazılar, kartlar ve düğmeler büyür. Akıllı tahta ve projeksiyon için.</span></label>
        <div class="row"><button class="btn primary" id="sSave">Kaydet</button></div>`,
       (box, done) => {
         box.querySelector('#sSave').onclick = () => {
           const nm = box.querySelector('#sName').value.trim();
           let sv = box.querySelector('#sServer').value.trim();
           if (sv && !/^https?:\/\//i.test(sv)) sv = 'http://' + sv;
+          setBoard(box.querySelector('#sBoard').checked);
           if (nm) localStorage.setItem('siyeruno:name', nm);
           if (sv) localStorage.setItem('siyeruno:server', sv.replace(/\/+$/, ''));
           else localStorage.removeItem('siyeruno:server');
