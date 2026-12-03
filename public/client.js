@@ -2,7 +2,16 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const { COLOR_TR, BELT_TR, EFFECT_TEXT, buildDeck } = window.SiyerCards;
+  const { COLOR_TR, BELT_TR, EFFECT_TEXT, buildDeck, infoFor } = window.SiyerCards;
+  // Kartın Siyer'deki karşılığı: adı, ne zaman olduğu ve kısa hikâyesi.
+  const whenTag = (inf) => (inf && inf.when ? `<span class="when">${esc(inf.when)}</span>` : '');
+  const storyHTML = (c, head = '') => {
+    const inf = infoFor(c);
+    if (!inf) return '';
+    return `<div class="story"><div class="story-h">${head}<b>${esc(c.name)}</b>${whenTag(inf)}</div><p>${esc(inf.text)}</p></div>`;
+  };
+  const showCardStory = (c) =>
+    ask(`<div class="card big-card story-card"><img src="cards/p${c.img}.webp" alt="${esc(label(c))}" /></div>${storyHTML(c)}${EFFECT_TEXT[c.kind] ? `<p class="muted small">Oyundaki etkisi: ${esc(EFFECT_TEXT[c.kind])}</p>` : ''}`, () => {});
   const isApp = location.hostname === 'appassets.androidplatform.net' || location.protocol === 'file:';
 
   let net = null;          // aktif bağlantı: LocalTable ya da socket.io soketi
@@ -140,6 +149,7 @@
     ask(
       `<h3>Siyer Köprüsü</h3>
        <p class="muted">Açık Yol'da <b>${esc(label(S.game.top))}</b> var. Sen <b>${esc(label(card))}</b> oynayacaksın. İkisini bir cümleyle bağla.</p>
+       <div class="stories">${storyHTML(S.game.top, '<span class="k">Açık Yol</span>')}${storyHTML(card, '<span class="k">Senin kartın</span>')}</div>
        <div class="opts" id="btypes">
          <button data-k="chrono">Kronoloji <span class="hint">“Bundan sonra şu olay yaşandı.”</span></button>
          <button data-k="cause">Sebep-sonuç <span class="hint">“Bu olay şunun yaşanmasına yol açtı.”</span></button>
@@ -206,6 +216,7 @@
     chats = [];
     closeModal();
     $('#bridgeBanner').classList.add('hidden');
+    $('#learnBanner').classList.add('hidden');
     if (!isApp) history.replaceState(null, '', location.pathname);
     show('menu');
   }
@@ -403,9 +414,12 @@
   document.querySelectorAll('.rules-open').forEach((b) => (b.onclick = openRules));
   document.querySelector('.rules-close').onclick = () => $('#rules').classList.add('hidden');
   $('#rules').onclick = (e) => e.target.id === 'rules' && $('#rules').classList.add('hidden');
+  $('#topInfo').onclick = () => S && S.game && showCardStory(S.game.top);
+  $('#discard').onclick = () => S && S.game && showCardStory(S.game.top);
 
   // ---------- kart albümü ----------
   let albumDone = false;
+  const albumCards = new Map();
   function renderAlbum() {
     if (albumDone) return;
     albumDone = true;
@@ -416,10 +430,11 @@
       const key = c.kind === 'number' ? `${c.color}|${c.value}|${c.name}` : c.kind;
       if (!groups.has(key)) groups.set(key, { card: c, count: 0 });
       groups.get(key).count++;
+      albumCards.set(key, c);
     }
     const sec = (title, intro, items) =>
       `<section class="album-sec"><h3>${title}</h3><p>${intro}</p><div class="album-grid">${items
-        .map(({ card, count }) => `<button class="album-card" data-img="${card.img}" data-kind="${card.kind}" data-n="${count}" data-label="${esc(card.kind === 'number' ? `${card.value}, ${card.name}` : card.name)}">${cardHTML({ ...card, color: card.kind === 'number' ? card.color : null }, '', '', true)}<span class="cap">${esc(card.kind === 'number' ? `${card.value} · ${card.name}` : card.name)}<br /><small>${count} adet</small></span></button>`)
+        .map(({ card, count }) => `<button class="album-card" data-key="${esc(card.kind === 'number' ? `${card.color}|${card.value}|${card.name}` : card.kind)}" data-img="${card.img}" data-kind="${card.kind}" data-n="${count}" data-label="${esc(card.kind === 'number' ? `${card.value}, ${card.name}` : card.name)}">${cardHTML({ ...card, color: card.kind === 'number' ? card.color : null }, '', '', true)}<span class="cap">${esc(card.kind === 'number' ? `${card.value} · ${card.name}` : card.name)}<br /><small>${count} adet</small></span></button>`)
         .join('')}</div></section>`;
     const all = [...groups.values()];
     let html = '';
@@ -441,7 +456,8 @@
       const b = e.target.closest('.album-card');
       if (!b) return;
       const eff = EFFECT_TEXT[b.dataset.kind];
-      ask(`<div class="card big-card"><img src="cards/p${b.dataset.img}.webp" alt="" /></div><h3>${esc(b.dataset.label)}</h3><p class="muted">${eff ? esc(eff) : 'Sayı kartı. Kartı oynarken üstündeki bilgiyi söyle.'} Destede ${b.dataset.n} adet var.</p>`, () => {});
+      const c = albumCards.get(b.dataset.key);
+      ask(`<div class="card big-card"><img src="cards/p${b.dataset.img}.webp" alt="" /></div><h3>${esc(b.dataset.label)}</h3>${c ? storyHTML(c) : ''}<p class="muted">${eff ? 'Oyundaki etkisi: ' + esc(eff) : 'Sayı kartı. Kartı oynarken üstündeki olayı anlat.'} Destede ${b.dataset.n} adet var.</p>`, () => {});
     };
   }
 
@@ -657,6 +673,10 @@
     if (disc.dataset.k !== g.top.id) {
       disc.dataset.k = g.top.id;
       disc.innerHTML = cardHTML(g.top);
+      const inf = infoFor(g.top);
+      const ti = $('#topInfo');
+      ti.classList.toggle('hidden', !inf);
+      ti.innerHTML = inf ? `<span class="ti-k">Bu kartın hikâyesi</span><span class="ti-n">${esc(g.top.name)}${whenTag(inf)}</span><span class="ti-t">${esc(inf.text)}</span>` : '';
     }
     $('#deckCount').textContent = g.deckCount;
     const ac = g.activeColor;
@@ -713,8 +733,34 @@
     $('#myBadges').textContent = mine && mine.shield ? 'Hılm Kalkanı seni koruyor' : '';
 
     renderBridge();
+    renderLearn();
     renderServerModals();
     renderLog();
+  }
+
+  function bridgeWhen(a, b) {
+    const ia = infoFor(a), ib = infoFor(b);
+    if (!ia || !ib || !(ia.when || ib.when)) return '';
+    const one = (c, i) => `${esc(c.name)}${i.when ? ` <span class="when">${esc(i.when)}</span>` : ''}`;
+    return `<p class="bridge-when">${one(a, ia)} <span aria-hidden="true">→</span> ${one(b, ib)}</p>`;
+  }
+  // Soru cevaplanınca herkes doğru cevabı ve kısa açıklamasını görür (takım perdesinin de üstünde).
+  let learnKey = null, learnTimer = null;
+  function renderLearn() {
+    const lq = S.game.lastQuiz;
+    const ban = $('#learnBanner');
+    if (!lq) return;
+    const key = lq.t + ':' + lq.seq;
+    if (key === learnKey) return;
+    learnKey = key;
+    if (now() - lq.t > 20000) return; // oyuna sonradan katılana eski soruyu gösterme
+    const who = nameOf(lq.pid);
+    const verdict = lq.ok ? `${esc(who)} doğru bildi.` : lq.chosen ? `${esc(who)} “${esc(lq.chosen)}” dedi, doğrusu başka.` : `${esc(who)} cevap veremedi.`;
+    ban.innerHTML = `<div class="learn-h ${lq.ok ? 'ok' : 'no'}">${verdict}</div><p class="learn-q">${esc(lq.q)}</p><p class="learn-a">Doğru cevap: <b>${esc(lq.answer)}</b></p>${lq.exp ? `<p class="learn-x">${esc(lq.exp)}</p>` : ''}<div class="row"><button class="btn small" data-close>Tamam</button></div>`;
+    ban.querySelector('[data-close]').onclick = () => ban.classList.add('hidden');
+    ban.classList.remove('hidden');
+    clearTimeout(learnTimer);
+    learnTimer = setTimeout(() => ban.classList.add('hidden'), S.room.teams ? 25000 : 15000);
   }
 
   function renderBridge() {
@@ -741,7 +787,7 @@
     const key = JSON.stringify([b.pid, b.card.id, b.challenger, b.votes, S.me.role]);
     if (ban.dataset.k !== key) {
       ban.dataset.k = key;
-      ban.innerHTML = `${cardHTML(b.card)}<div class="txt"><div class="who"><b>${esc(nameOf(b.pid))}</b>, ${esc(label(g.top))} kartına köprü kurdu (${esc(b.typeName.toLowerCase())})</div><blockquote>${esc(b.text)}</blockquote><div class="row">${actions}</div></div>`;
+      ban.innerHTML = `${cardHTML(b.card)}<div class="txt"><div class="who"><b>${esc(nameOf(b.pid))}</b>, ${esc(label(g.top))} kartına köprü kurdu (${esc(b.typeName.toLowerCase())})</div><blockquote>${esc(b.text)}</blockquote>${bridgeWhen(g.top, b.card)}<div class="row">${actions}</div></div>`;
       ban.querySelectorAll('[data-a]').forEach(
         (x) =>
           (x.onclick = () => {
@@ -821,6 +867,7 @@
       if (wasGame) {
         closeModal();
         $('#bridgeBanner').classList.add('hidden');
+        $('#learnBanner').classList.add('hidden');
       }
       renderLobby();
     }

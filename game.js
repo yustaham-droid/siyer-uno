@@ -137,7 +137,7 @@ class Game {
     this.usedQuestions.push(i);
     const q = QUESTIONS[i];
     const options = shuffle([q.a, ...q.wrong.slice(0, 3)]);
-    return { q: q.q, options, answer: options.indexOf(q.a) };
+    return { q: q.q, options, answer: options.indexOf(q.a), exp: q.exp || '' };
   }
 
   isPlayable(card) {
@@ -436,6 +436,11 @@ class Game {
     this.quiz = null;
     this.phase = 'play';
     this.addLog(`${me.name} “${q.q}” sorusunu ${ok ? 'doğru' : 'yanlış'} cevapladı. Cevap: ${q.options[q.answer]}.`);
+    // Herkes doğru cevabı ve kısa açıklamasını görsün: soru sınıfta öğretici olsun.
+    this.lastQuiz = {
+      seq: (this.lastQuiz ? this.lastQuiz.seq : 0) + 1, t: Date.now(), pid, q: q.q, ok,
+      chosen: choice >= 0 ? q.options[choice] : null, answer: q.options[q.answer], exp: q.exp,
+    };
     if (q.reason === 'hira') {
       if (ok) {
         this.give(pid, 1);
@@ -678,6 +683,7 @@ class Game {
         challenger: this.bridge.challenger, votes: this.bridge.votes, referee: this.hasReferee,
         voters: this.voters().map((p) => p.id),
       },
+      lastQuiz: this.lastQuiz || null,
       winner: this.winner,
       log: this.log.slice(-40),
     };
