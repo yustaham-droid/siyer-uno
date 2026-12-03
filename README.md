@@ -110,6 +110,10 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
   Test: `node test/modes.test.js`.
 - Soru üretici (`quizgen.js`): kartların hikâye ve tarihlerinden “hangisi önce”, “ne zaman”, “hangi kartın
   hikâyesi” soruları üretir; `questions.json`daki 189 sorunun yanına yüzlerce soru ekler.
+- Siyer’i öğren (menü): 40 olayın dönemlere ayrılmış zaman çizelgesi (masada görülenler işaretlenir), 10 soruluk
+  soru çalışma turları ve “Yanlışlarım” tekrarı. El sonunda “Bu elde öğrendiklerin” özeti: olaylar yaşandığı sırayla,
+  sorular cevap ve açıklamalarıyla, köprüler ve hakemin gerekçesi; takım modunda sınıf karnesi. Motor bunu
+  `game.journal` içinde tutar.
 - Altın, seviye, kupa ligi ve kupa dolabı (`public/profile.js`): cihazda `localStorage`'da saklanır.
 - Karakterler (`public/chars.js`): 3 ücretsiz, 6 altınla açılan 3B maskot (Higgsfield ile üretildi). Her karakterin
   `public/chars/` altında `<id>.webp` (yuvarlak simge), `<id>-poster.webp` ve `<id>.glb` (karakter menüsünde döndürülebilir

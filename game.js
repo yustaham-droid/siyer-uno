@@ -62,6 +62,8 @@ class Game {
     this.shields = new Set();
     this.saidOku = new Set();
     this.waitNext = new Set(); // Kampüs UNO: yanlış cevap verenler bir tur bekler
+    // Öğrenme defteri: el bitince "bu elde öğrendiklerin" özeti için.
+    this.journal = { events: [], quizzes: [], bridges: [] };
     this.dir = 1;
     this.cur = Math.floor(Math.random() * this.players.length);
     this.pending = { amount: 0, kind: null, plus4Count: 0 };
@@ -88,6 +90,7 @@ class Game {
       first = this.deck.pop();
     }
     this.discard.push(first);
+    this.noteCard(first);
     if (ensarFallback) this.addLog('Ensar ve Muhacir için 4 ya da 6 oyuncu gerekir; klasik kurallarla oynanıyor.');
     else if (this.mode !== 'klasik') this.addLog(`Mod: ${MODES[this.mode].name}. ${MODES[this.mode].desc}`);
     this.activeColor = first.color;
@@ -352,11 +355,14 @@ class Game {
     }
     return out;
   }
+  noteCard(card) {
+    if (card && card.kind === 'number' && !this.journal.events.includes(card.name)) this.journal.events.push(card.name);
+  }
   playCards(pid, card, combo, opts) {
     if (!combo || !combo.length) return this.applyCard(pid, card, opts);
     const all = [card, ...combo];
     const last = all.pop();
-    for (const c of all) this.discard.push(c);
+    for (const c of all) this.discard.push(c), this.noteCard(c);
     this.stats[pid].combo++;
     this.addLog(`${this.player(pid).name} kombo yaptı: ${combo.length + 1} tane ${card.value} attı.`);
     this.applyCard(pid, last, opts);
@@ -373,6 +379,7 @@ class Game {
   applyCard(pid, card, opts) {
     const me = this.player(pid);
     this.discard.push(card);
+    this.noteCard(card);
     this.lastPlay = { pid, cardId: card.id };
     this.drawnCardId = null;
     this.addLog(`${me.name} oynadı: ${this.cardLabel(card)}`, { card: card.img });
@@ -580,6 +587,7 @@ class Game {
       seq: (this.lastQuiz ? this.lastQuiz.seq : 0) + 1, t: Date.now(), pid, q: q.q, ok,
       chosen: choice >= 0 ? q.options[choice] : null, answer: q.options[q.answer], exp: q.exp,
     };
+    if (this.journal.quizzes.length < 80) this.journal.quizzes.push({ pid, q: q.q, ok, options: q.options, answer: q.answer, chosen: choice, exp: q.exp || '' });
     if (q.reason === 'hira') {
       if (ok) {
         this.give(pid, 1);
@@ -690,6 +698,9 @@ class Game {
     this.phase = 'play';
     const me = this.player(b.pid);
     this.stats[b.pid][ok ? 'bridgeOk' : 'bridgeBad']++;
+    const from = this.topCard();
+    if (this.journal.bridges.length < 40)
+      this.journal.bridges.push({ pid: b.pid, from: from && from.name, to: b.card.name, text: b.text, ok, why: b.verdict ? b.verdict.reason : detail });
     if (ok) {
       if (b.verdict && !b.challenger) {
         this.addLog(`Köprü geçerli sayıldı (${detail}).`);
@@ -846,6 +857,7 @@ class Game {
         voters: this.voters().map((p) => p.id),
       },
       lastQuiz: this.lastQuiz || null,
+      journal: this.phase === 'over' ? { ...this.journal, stats: this.stats } : null,
       winner: this.winner,
       log: this.log.slice(-40),
     };

@@ -70,7 +70,7 @@
   }
   function show(name) {
     screen = name;
-    for (const s of ['menu', 'online', 'lobby', 'album', 'chars', 'cups', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
+    for (const s of ['menu', 'online', 'lobby', 'album', 'chars', 'cups', 'learn', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
     if (name === 'menu') renderProfileBar();
   }
   const myPlayer = () => S && S.game && S.game.players.find((p) => p.id === S.me.id);
@@ -513,6 +513,233 @@
   $('#rules').onclick = (e) => e.target.id === 'rules' && $('#rules').classList.add('hidden');
   $('#topInfo').onclick = () => S && S.game && showCardStory(S.game.top);
   $('#discard').onclick = () => S && S.game && showCardStory(S.game.top);
+
+  // ---------- Siyer'i öğren: zaman çizelgesi, soru çalışma, yanlışlarım ----------
+  const KB = window.SiyerReferee.KB;
+  const QZ = window.SiyerQuiz;
+  const yearsOf = (name) => (KB[name] && KB[name].years) || [9999, 9999];
+  const shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  // Olayın başladığı yıla göre dönemler (üst sınır, ad, kısa açıklama).
+  const PERIODS = [
+    [571, 'Doğum yılı', 'Fil Vakası, Mekke’de doğum ve yetim büyüyen bir çocuk.'],
+    [584, 'Çocukluk', 'Dedesi ve amcasının yanında geçen yıllar, Şam yolculuğu.'],
+    [609, 'Gençlik', 'Ticaret, güvenilirlik, Hz. Hatice ile evlilik ve Kâbe’nin onarımı.'],
+    [612, 'İlk vahiy (610)', 'Hira’da gelen ilk ayetler ve ilk Müslümanlar.'],
+    [99999, 'Mekke’de davet ve zor yıllar', 'Erkam’ın evi, Habeşistan’a hicret, boykot, Hüzün Yılı, Tâif ve Akabe biatları.'],
+  ];
+  let eventCards = null;
+  function eventList() {
+    if (!eventCards) {
+      eventCards = { ev: new Map(), kinds: new Map() };
+      for (const c of buildDeck({ bonus: true })) {
+        if (c.kind === 'number') eventCards.ev.has(c.name) || eventCards.ev.set(c.name, c);
+        else if (infoFor(c) && !eventCards.kinds.has(c.kind)) eventCards.kinds.set(c.kind, c);
+      }
+    }
+    return [...eventCards.ev.values()]
+      .map((c, i) => ({ c, i, y: yearsOf(c.name) }))
+      .sort((a, b) => a.y[0] - b.y[0] || a.y[1] - b.y[1] || a.i - b.i);
+  }
+
+  let learnTab = 'timeline';
+  let practice = null;
+  function openLearn(tab) {
+    if (tab) learnTab = tab;
+    renderLearnScreen();
+    show('learn');
+    $('#learn').scrollTop = 0;
+  }
+  function renderLearnScreen() {
+    const P = Prof.get();
+    const tabs = [['timeline', 'Zaman çizelgesi'], ['practice', 'Soru çalış'], ['missed', `Yanlışlarım (${P.missed.length})`]];
+    $('#learnTabs').innerHTML = tabs.map(([k, t]) => `<button class="${k === learnTab ? 'sel' : ''}" data-t="${k}">${t}</button>`).join('');
+    $('#learnTabs').querySelectorAll('[data-t]').forEach(
+      (b) => (b.onclick = () => {
+        learnTab = b.dataset.t;
+        if (learnTab !== 'practice') practice = null;
+        renderLearnScreen();
+      })
+    );
+    if (learnTab === 'timeline') renderTimeline();
+    else if (learnTab === 'practice') renderPractice();
+    else renderMissed();
+  }
+
+  function renderTimeline() {
+    const P = Prof.get();
+    const ev = eventList();
+    const seen = new Set(P.seen);
+    const n = ev.filter((e) => seen.has(e.c.name)).length;
+    let html = `<div class="tl-head"><p><b>${n}/${ev.length}</b> olayı oyunda masada gördün.</p><div class="xpbar"><i style="width:${Math.round((100 * n) / ev.length)}%"></i></div>
+      <p class="muted small">Peygamberimizin doğumundan Hicret’e kadar desteki 40 olay, yaşandığı sırayla. Bir olay kartı oyunda masaya gelince burada işaretlenir. Kartın resmine dokununca büyür.</p></div><ol class="timeline">`;
+    let pi = -1;
+    for (const e of ev) {
+      let p = 0;
+      while (e.y[0] > PERIODS[p][0]) p++;
+      if (p !== pi) {
+        pi = p;
+        html += `<li class="tl-period"><h3>${esc(PERIODS[p][1])}</h3><p>${esc(PERIODS[p][2])}</p></li>`;
+      }
+      const inf = infoFor(e.c);
+      const s = seen.has(e.c.name);
+      html += `<li class="tl-item${s ? ' seen' : ''}"><button class="tl-card" data-n="${esc(e.c.name)}" aria-label="${esc(e.c.name)} kartını büyüt">${cardHTML(e.c, '', '', true)}</button><div class="tl-txt"><div class="tl-h"><b>${esc(e.c.name)}</b>${whenTag(inf)}${s ? '<span class="tl-seen">masada gördün</span>' : ''}</div><p>${esc(inf.text)}</p></div></li>`;
+    }
+    html += '</ol>';
+    const kinds = [...eventCards.kinds.values()];
+    html += `<h3 class="tl-kinds-h">Özel kartlardaki değerler</h3><p class="muted small">Özel kartlar bir olayı değil, Peygamberimizin hayatından çıkan bir değeri ya da kavramı anlatır.</p><div class="tl-kinds">${kinds
+      .map((c) => `<div class="tl-kind"><button class="tl-card" data-k="${c.kind}">${cardHTML({ ...c, color: null }, '', '', true)}</button><div><b>${esc(c.name)}</b>${whenTag(infoFor(c))}<p>${esc(infoFor(c).text)}</p></div></div>`)
+      .join('')}</div>`;
+    $('#learnBody').innerHTML = html;
+    $('#learnBody').querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => showCardStory(eventCards.ev.get(b.dataset.n))));
+    $('#learnBody').querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => showCardStory(eventCards.kinds.get(b.dataset.k))));
+  }
+
+  const toItem = (src) => {
+    const options = shuffle([src.a, ...src.wrong.slice(0, 3)]);
+    return { src, options, answer: options.indexOf(src.a) };
+  };
+  function startPractice(fromMissed) {
+    let list = [];
+    if (fromMissed) list = shuffle(Prof.get().missed.slice()).slice(0, 10);
+    else {
+      // Yarısı ders kitabı soru bankasından, yarısı kartların hikâyelerinden üretilir.
+      const bank = shuffle(QZ.bank.slice());
+      const used = new Set();
+      for (let bi = 0, guard = 0; list.length < 10 && guard < 80; guard++) {
+        const q = Math.random() < 0.55 ? bank[bi++ % bank.length] : QZ.make();
+        if (!q || used.has(q.q) || !q.wrong || q.wrong.length < 3) continue;
+        used.add(q.q);
+        list.push(q);
+      }
+    }
+    if (!list.length) return toast('Tekrar edilecek soru yok.');
+    practice = { fromMissed, list: list.map(toItem), i: 0, picked: null, results: [], done: null };
+    learnTab = 'practice';
+    renderLearnScreen();
+  }
+  function renderPractice() {
+    const P = Prof.get();
+    const body = $('#learnBody');
+    const missedBtn = P.missed.length ? `<button class="btn" data-pm>Yanlışlarımı tekrar et (${Math.min(10, P.missed.length)} soru)</button>` : '';
+    if (!practice) {
+      body.innerHTML = `<div class="pr-intro"><h3>10 soruluk tur</h3>
+        <p>Soruların bir kısmı ders kitabına göre hazırlanmış ${QZ.bank.length} soruluk bankadan, bir kısmı kartların hikâyelerinden gelir. Her sorudan sonra doğru cevap ve kısa açıklaması çıkar.</p>
+        <p class="muted small">Her doğru cevap 2 altın ve 6 XP. 10 soruyu da bilirsen +15 altın ve “Tam İsabet” kupası. Yanlış yaptığın sorular “Yanlışlarım” bölümüne eklenir; tekrar edip doğru bildiğinde oradan silinir.</p>
+        <div class="row"><button class="btn primary" data-ps>Başla</button>${missedBtn}</div></div>`;
+    } else if (practice.done) {
+      const r = practice.done;
+      const wrong = practice.results.filter((x) => !x.ok);
+      body.innerHTML = `<div class="pr-result"><div class="pr-score"><b>${r.correct}</b>/${r.total}</div>
+        <p>${r.perfect ? 'Hepsini bildin, maşallah!' : r.correct >= 7 ? 'Çok iyi gidiyorsun.' : r.correct >= 4 ? 'Fena değil, yanlışlarını tekrar et.' : 'Zaman çizelgesine bir göz atıp yeniden dene.'}</p>
+        <div class="reward"><div class="rw-top"><span class="gold"><i class="coin"></i>+${r.gold} altın</span><span class="xp">+${r.xp} XP</span></div>
+        ${r.fixed ? `<p class="muted small">${r.fixed} eski yanlışını düzelttin.</p>` : ''}
+        ${r.levelUp ? `<p class="rw-level">Seviye atladın: ${r.levelUp}. seviye, ${esc(Prof.title(r.levelUp))}!</p>` : ''}
+        ${r.badges.map((b) => `<p class="rw-badge"><i class="trophy"></i> Yeni kupa: <b>${esc(b.name)}</b> (+${b.gold} altın)</p>`).join('')}</div>
+        ${wrong.length ? `<h4>Yanlış yaptıkların</h4>${wrong.map((x) => `<div class="ls-q no"><span class="ls-mark">✗</span><div><p>${esc(x.q.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(x.q.a)}</b></p>${x.q.exp ? `<p class="ls-x">${esc(x.q.exp)}</p>` : ''}</div></div>`).join('')}` : ''}
+        <div class="row"><button class="btn primary" data-ps>Yeni tur</button>${missedBtn}<button class="btn ghost" data-tl>Zaman çizelgesi</button></div></div>`;
+    } else {
+      const it = practice.list[practice.i];
+      const picked = practice.picked;
+      const ok = picked === it.answer;
+      body.innerHTML = `<div class="pr-q"><div class="pr-dots">${practice.list
+        .map((_, k) => `<i class="${k < practice.results.length ? (practice.results[k].ok ? 'ok' : 'no') : k === practice.i ? 'cur' : ''}"></i>`)
+        .join('')}</div><p class="muted small">${practice.fromMissed ? 'Yanlışlarını tekrar ediyorsun' : 'Soru çalış'} · ${practice.i + 1}/${practice.list.length}</p>
+        <p class="question">${esc(it.src.q)}</p>
+        <div class="opts">${it.options.map((o, k) => `<button data-i="${k}" class="${picked == null ? '' : k === it.answer ? 'right' : k === picked ? 'wrong' : 'dim'}" ${picked == null ? '' : 'disabled'}><span class="letter">${'ABCD'[k]}</span>${esc(o)}</button>`).join('')}</div>
+        ${picked == null ? '' : `<div class="pr-exp ${ok ? 'ok' : 'no'}"><b>${ok ? 'Doğru!' : `Doğrusu: ${esc(it.src.a)}`}</b>${it.src.exp ? `<p>${esc(it.src.exp)}</p>` : ''}</div><div class="row"><button class="btn primary" data-next>${practice.i + 1 < practice.list.length ? 'Sonraki soru' : 'Sonucu gör'}</button></div>`}</div>`;
+      body.querySelectorAll('[data-i]').forEach(
+        (b) => (b.onclick = () => {
+          if (practice.picked != null) return;
+          practice.picked = Number(b.dataset.i);
+          practice.results.push({ q: it.src, ok: practice.picked === it.answer, fromMissed: practice.fromMissed });
+          renderPractice();
+        })
+      );
+      const nx = body.querySelector('[data-next]');
+      if (nx) {
+        nx.onclick = () => {
+          practice.i++;
+          practice.picked = null;
+          if (practice.i >= practice.list.length) practice.done = Prof.practiceDone(practice.results);
+          renderLearnScreen();
+        };
+        nx.focus();
+      }
+    }
+    const ps = body.querySelector('[data-ps]');
+    if (ps) ps.onclick = () => startPractice(false);
+    const pm = body.querySelector('[data-pm]');
+    if (pm) pm.onclick = () => startPractice(true);
+    const tl = body.querySelector('[data-tl]');
+    if (tl) tl.onclick = () => ((practice = null), openLearn('timeline'));
+  }
+  function renderMissed() {
+    const P = Prof.get();
+    const body = $('#learnBody');
+    if (!P.missed.length) {
+      body.innerHTML = '<div class="pr-intro"><h3>Yanlışın yok</h3><p>Oyunda ya da soru çalışmada yanlış cevapladığın sorular burada toplanır. Tekrar edip doğru bildiğinde listeden silinir.</p><div class="row"><button class="btn primary" data-ps>Soru çalış</button></div></div>';
+    } else {
+      body.innerHTML = `<p class="muted">${P.missed.length} soru tekrar bekliyor. Doğru cevapları oku, sonra kendini sına.</p><div class="row"><button class="btn primary" data-pm>Tekrar et (${Math.min(10, P.missed.length)} soru)</button></div>
+        ${P.missed.slice().reverse().map((m) => `<div class="ls-q no"><span class="ls-mark">✗</span><div><p>${esc(m.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(m.a)}</b></p>${m.exp ? `<p class="ls-x">${esc(m.exp)}</p>` : ''}</div></div>`).join('')}`;
+    }
+    const ps = body.querySelector('[data-ps]');
+    if (ps) ps.onclick = () => startPractice(false);
+    const pm = body.querySelector('[data-pm]');
+    if (pm) pm.onclick = () => startPractice(true);
+  }
+
+  // El sonunda: bu elde masaya gelen olaylar, sorular ve köprüler. Takım modunda sınıf karnesi.
+  const learnCache = {};
+  function learnSummaryHTML(g) {
+    const j = g.journal;
+    if (!j) return '';
+    const teams = !!S.room.teams;
+    const player = !!myPlayer() && !teams;
+    if (player && !learnCache[g.gid]) learnCache[g.gid] = Prof.noteGame(g.gid, j, S.me.id) || { fresh: [], badges: [], seen: true };
+    const L = learnCache[g.gid] || { fresh: [], badges: [] };
+    const ev = j.events.map((n) => ({ n, y: yearsOf(n), inf: infoFor({ kind: 'number', name: n }) })).sort((a, b) => a.y[0] - b.y[0] || a.y[1] - b.y[1]);
+    const evHTML = ev.length
+      ? `<div class="ls-sec"><h4>Masaya gelen olaylar, yaşandığı sırayla</h4><ol class="ls-events">${ev
+          .map((e) => `<li><b>${esc(e.n)}</b>${whenTag(e.inf)}${L.fresh.includes(e.n) ? '<span class="ls-new">ilk kez</span>' : ''}</li>`)
+          .join('')}</ol></div>`
+      : '';
+    const mine = (z) => teams || !player || z.pid === S.me.id;
+    const qs = j.quizzes.filter(mine);
+    const others = j.quizzes.filter((z) => !mine(z));
+    const qHTML = qs.length
+      ? `<div class="ls-sec"><h4>Sorular</h4>${qs
+          .map((z) => `<div class="ls-q ${z.ok ? 'ok' : 'no'}"><span class="ls-mark">${z.ok ? '✓' : '✗'}</span><div><p>${!player ? `<b>${esc(nameOf(z.pid))}:</b> ` : ''}${esc(z.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(z.options[z.answer])}</b>${!z.ok && z.chosen >= 0 ? ` <span class="muted">(verilen: ${esc(z.options[z.chosen])})</span>` : ''}</p>${z.exp ? `<p class="ls-x">${esc(z.exp)}</p>` : ''}</div></div>`)
+          .join('')}</div>`
+      : '';
+    const oHTML = others.length ? `<p class="muted small">Diğer oyunculara ${others.length} soru soruldu, ${others.filter((z) => z.ok).length} tanesi doğru bilindi.</p>` : '';
+    const bHTML = j.bridges.length
+      ? `<div class="ls-sec"><h4>Kurulan Siyer köprüleri</h4>${j.bridges
+          .map((b) => `<div class="ls-b ${b.ok ? 'ok' : 'no'}"><p><b>${esc(nameOf(b.pid))}</b>: ${esc(b.from)} → ${esc(b.to)} <span class="ls-tag">${b.ok ? 'geçerli' : 'geçersiz'}</span></p><blockquote>${esc(b.text)}</blockquote>${b.why ? `<p class="ls-x">${esc(b.why)}</p>` : ''}</div>`)
+          .join('')}</div>`
+      : '';
+    const tHTML = teams || S.me.role === 'teacher' ? classTable(g) : '';
+    const note = player && j.quizzes.some((z) => z.pid === S.me.id && !z.ok) ? '<p class="muted small">Yanlış yaptığın sorular Siyer’i öğren → Yanlışlarım bölümüne eklendi.</p>' : '';
+    const badges = (L.badges || []).map((b) => `<p class="rw-badge"><i class="trophy"></i> Yeni kupa: <b>${esc(b.name)}</b> (+${b.gold} altın)</p>`).join('');
+    if (!(evHTML || qHTML || bHTML || tHTML)) return '';
+    return `<details class="learn-sum" open><summary>Bu elde öğrendiklerin</summary>${tHTML}${evHTML}${qHTML}${oHTML}${bHTML}${note}${badges}</details>`;
+  }
+  function classTable(g) {
+    const st = g.journal.stats || {};
+    const rows = g.players
+      .map((p) => {
+        const s = st[p.id] || {};
+        return `<tr><td>${esc(nameOf(p.id) !== '?' ? nameOf(p.id) : p.name)}</td><td>${s.correct || 0}</td><td>${s.wrong || 0}</td><td>${s.bridgeOk || 0}</td><td>${s.bridgeBad || 0}</td></tr>`;
+      })
+      .join('');
+    return `<div class="ls-sec"><h4>Sınıf karnesi</h4><table class="ls-table"><thead><tr><th></th><th>Doğru</th><th>Yanlış</th><th>Geçerli köprü</th><th>Geçersiz köprü</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  $('#mLearn').onclick = () => openLearn();
 
   // ---------- kart albümü ----------
   let albumDone = false;
@@ -959,7 +1186,7 @@
       const iWon = !S.room.teams && (w.id === S.me.id || (w.team && w.team.includes(S.me.id)));
       const head = w.team ? `${esc(w.teamName)} takımı kazandı (${w.team.map((id) => esc(nameOf(id))).join(' ve ')})` : w.id === S.me.id && !S.room.teams ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı';
       html = `<h3>${head}</h3>
-        <p class="muted">${w.team ? 'Rakip takımın' : 'Diğerlerinin'} elinde kalan kartlar ${w.points} puan etti.</p>${rewardHTML(g, iWon)}${scoresTable(w.id)}
+        <p class="muted">${w.team ? 'Rakip takımın' : 'Diğerlerinin'} elinde kalan kartlar ${w.points} puan etti.</p>${rewardHTML(g, iWon)}${learnSummaryHTML(g)}${scoresTable(w.id)}
         ${isHost() ? `<div class="row"><button class="btn primary" id="nextRound">Yeni el</button><button class="btn" id="toLobby">${back}</button></div>` : '<p class="muted">Yeni eli oda kurucusu başlatacak.</p>'}`;
       bind = (box) => {
         const nr = box.querySelector('#nextRound');

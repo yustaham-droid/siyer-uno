@@ -68,6 +68,15 @@ window.RULES_HTML = `
 <p>Her elden sonra altın ve XP kazanırsın: ele katılmak 10, her doğru cevap 5, her geçerli köprü 8, her kombo 3, eli kazanmak 40 altın. XP biriktikçe seviye atlarsın (Çırak, Talebe, Kervancı, Kâtip, Âlim, Siyer Üstadı); her yeni seviye 50 altın getirir.</p>
 <p>Kazandığın her el 30 kupa, kaybettiğin her el 10 kupa demektir. Kupalar seni Bronz’dan Gümüş, Altın, Elmas ve Siyer Şampiyonu ligine taşır. Kupa dolabında ilk zafer, 50 doğru cevap, köprü mimarı gibi kupalar vardır; her biri bir kez kazanılır ve altın verir. Bunlar bu cihazda saklanır.</p>
 
+<h3>Siyer’i öğren</h3>
+<p>Ana menüdeki <b>Siyer’i öğren</b> bölümünde üç şey var:</p>
+<ul>
+  <li><b>Zaman çizelgesi:</b> Desteki 40 olay, Peygamberimizin doğumundan Akabe biatlarına kadar yaşandığı sırayla ve dönem dönem. Oyunda masaya gelen olaylar işaretlenir; hepsini gören “Siyer Kâşifi” kupasını alır.</li>
+  <li><b>Soru çalış:</b> 10 soruluk turlar. Her sorudan sonra doğru cevap ve kısa açıklaması çıkar. Her doğru 2 altın, 10’da 10 yaparsan +15 altın.</li>
+  <li><b>Yanlışlarım:</b> Oyunda ya da çalışırken yanlış cevapladığın sorular burada toplanır. Tekrar edip doğru bildiğinde silinir ve ek altın kazanırsın.</li>
+</ul>
+<p>Her elin sonunda “Bu elde öğrendiklerin” özeti çıkar: masaya gelen olaylar yaşandığı sırayla, sorulan sorular cevap ve açıklamalarıyla, kurulan köprüler ve hakemin gerekçesi. Tahtada takımlarla oynarken sınıf karnesi de görünür (takım takım doğru, yanlış ve köprü sayısı).</p>
+
 <h3>Karakterler</h3>
 <p>Masada adının yanında seçtiğin karakter görünür. Deve, güvercin ve kuzu baştan senindir; kedi, ceylan, şahin, at, baykuş ve efsanevi Altın Deve altınla alınır. Karakterler menüsünde her karakteri 3B olarak çevirip inceleyebilirsin.</p>
 `;

@@ -30,6 +30,7 @@ out += `  var cache = {};
   window.SiyerEngine = req('./game');
   window.SiyerCards = req('./cards');
   window.SiyerReferee = req('./referee');
+  window.SiyerQuiz = { bank: req('./questions.json'), make: req('./quizgen').make };
 })();
 `;
 fs.writeFileSync(path.join(root, 'public', 'engine.js'), out);

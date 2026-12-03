@@ -2,11 +2,18 @@
 (() => {
   const KEY = 'siyeruno:profile';
   const FREE = ['deve', 'guvercin', 'kuzu'];
-  const fresh = () => ({ gold: 50, xp: 0, cups: 0, owned: FREE.slice(), avatar: 'deve', badges: {}, stats: { games: 0, wins: 0, correct: 0, bridges: 0, combos: 0, modeWins: {} }, rewarded: [] });
+  const fresh = () => ({
+    gold: 50, xp: 0, cups: 0, owned: FREE.slice(), avatar: 'deve', badges: {}, rewarded: [],
+    stats: { games: 0, wins: 0, correct: 0, bridges: 0, combos: 0, modeWins: {}, practice: 0, perfect: 0, fixed: 0 },
+    seen: [], // masada gördüğün olay kartları
+    missed: [], // yanlış cevapladığın sorular: tekrar için saklanır
+  });
   let P;
   try {
     P = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') };
     P.stats = { ...fresh().stats, ...P.stats };
+    if (!Array.isArray(P.seen)) P.seen = [];
+    if (!Array.isArray(P.missed)) P.missed = [];
   } catch (e) {
     P = fresh();
   }
@@ -47,6 +54,10 @@
     { id: 'seviye-5', name: 'Kervancı', desc: '5. seviyeye ulaş.', gold: 150, test: () => level().level >= 5 },
     { id: 'seviye-10', name: 'Kâtip', desc: '10. seviyeye ulaş.', gold: 300, test: () => level().level >= 10 },
     { id: 'koleksiyon', name: 'Koleksiyoncu', desc: '6 karaktere sahip ol.', gold: 200, test: () => P.owned.length >= 6 },
+    { id: 'yolcu', name: 'Tarih Yolcusu', desc: '20 farklı olay kartını masada gör.', gold: 80, test: () => P.seen.length >= 20 },
+    { id: 'kasif', name: 'Siyer Kâşifi', desc: '40 olay kartının hepsini masada gör.', gold: 300, test: () => P.seen.length >= 40 },
+    { id: 'tam-isabet', name: 'Tam İsabet', desc: 'Soru çalışmada 10 sorunun 10’unu bil.', gold: 80, test: (s) => s.perfect >= 1 },
+    { id: 'tekrar', name: 'Hatasından Öğrenen', desc: 'Yanlış yaptığın 10 soruyu tekrar çalışıp doğru bil.', gold: 120, test: (s) => s.fixed >= 10 },
   ];
   function checkBadges() {
     const got = [];
@@ -103,6 +114,68 @@
     return { gold: gold + levelGold + badges.reduce((a, b) => a + b.gold, 0), xp, cups, lines, levelUp: after > before ? after : 0, levelGold, badges };
   }
 
+  // ---------- öğrenme ----------
+  const MISSED_MAX = 80;
+  function addMissed(q) {
+    if (!q || !q.q) return;
+    P.missed = P.missed.filter((m) => m.q !== q.q);
+    P.missed.push({ q: q.q, a: q.a, wrong: q.wrong.slice(0, 3), exp: q.exp || '' });
+    if (P.missed.length > MISSED_MAX) P.missed = P.missed.slice(-MISSED_MAX);
+  }
+  function fixMissed(text) {
+    const n = P.missed.length;
+    P.missed = P.missed.filter((m) => m.q !== text);
+    return P.missed.length < n;
+  }
+  // Oyundaki soruyu {q, a, wrong} biçimine çevir (şıklar karışık gelir).
+  const fromQuiz = (z) => ({ q: z.q, a: z.options[z.answer], wrong: z.options.filter((_, i) => i !== z.answer), exp: z.exp });
+
+  /** El bitince: görülen olay kartları ve yanlış/doğru cevaplanan sorular profile işlenir. */
+  function noteGame(gid, journal, myId) {
+    if (!journal || !gid) return null;
+    const key = 'L' + gid;
+    if (P.rewarded.includes(key)) return null;
+    P.rewarded = [...P.rewarded.slice(-30), key];
+    const fresh = journal.events.filter((e) => !P.seen.includes(e));
+    P.seen.push(...fresh);
+    let fixed = 0;
+    for (const z of journal.quizzes) {
+      if (z.pid !== myId) continue;
+      if (z.ok) fixed += fixMissed(z.q) ? 1 : 0;
+      else addMissed(fromQuiz(z));
+    }
+    P.stats.fixed += fixed;
+    const badges = checkBadges();
+    save();
+    return { fresh, fixed, badges };
+  }
+
+  /** Soru çalışma turu bitince. results: [{q, ok, fromMissed}] */
+  function practiceDone(results) {
+    const correct = results.filter((r) => r.ok).length;
+    let fixed = 0;
+    for (const r of results) {
+      if (r.ok && r.fromMissed && fixMissed(r.q.q)) fixed++;
+      if (!r.ok) addMissed(r.q);
+    }
+    const perfect = results.length >= 10 && correct === results.length;
+    const gold = correct * 2 + (perfect ? 15 : 0) + fixed * 2;
+    const xp = correct * 6 + fixed * 4;
+    const before = level().level;
+    P.gold += gold;
+    P.xp += xp;
+    P.stats.correct += correct;
+    P.stats.practice++;
+    P.stats.fixed += fixed;
+    if (perfect) P.stats.perfect++;
+    const after = level().level;
+    const levelGold = after > before ? 50 * (after - before) : 0;
+    P.gold += levelGold;
+    const badges = checkBadges();
+    save();
+    return { correct, total: results.length, gold: gold + levelGold + badges.reduce((a, b) => a + b.gold, 0), xp, fixed, perfect, levelUp: after > before ? after : 0, badges };
+  }
+
   function buy(id, price) {
     if (P.owned.includes(id)) return { ok: true };
     if (P.gold < price) return { ok: false, msg: `Bu karakter için ${price - P.gold} altın daha gerekiyor.` };
@@ -122,6 +195,6 @@
 
   window.SiyerProfile = {
     get: () => P,
-    level, title, league, LEAGUES, BADGES, reward, buy, select,
+    level, title, league, LEAGUES, BADGES, reward, buy, select, noteGame, practiceDone, addMissed,
   };
 })();
