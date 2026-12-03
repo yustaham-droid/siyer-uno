@@ -15,8 +15,8 @@ Date.now = () => T;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (m) => console.log('ok -', m);
 
-async function playOne(seed, { teams, bots, smartRef = false }) {
-  const t = new window.LocalTable({ teams, bots, bonus: true, smartRef });
+async function playOne(seed, { teams, bots, smartRef = false, mode = 'klasik' }) {
+  const t = new window.LocalTable({ teams, bots, bonus: true, smartRef, mode });
   clearInterval(t.timer); // saati biz ilerletiyoruz
   let st = null;
   const errors = [];
@@ -116,7 +116,8 @@ async function playOne(seed, { teams, bots, smartRef = false }) {
   let covers = 0, challenges = 0, rulings = 0, verdicts = 0;
   const shapes = [{ teams: ['A Takımı', 'B Takımı'], bots: 0 }, { teams: ['1. Takım', '2. Takım', '3. Takım', '4. Takım'], bots: 1 }, { teams: ['K', 'M', 'Y', 'S', 'T', 'R'], bots: 2 }];
   for (let i = 0; i < 150; i++) {
-    const res = await playOne(1000 + i * 7919, { ...shapes[i % shapes.length], smartRef: i % 2 === 1 });
+    // Sınıfta seçilebilen modlar: klasik, Kampüs UNO, Zaman Tüneli, 0 ve 7 Kaosu
+    const res = await playOne(1000 + i * 7919, { ...shapes[i % shapes.length], smartRef: i % 2 === 1, mode: ['klasik', 'kampus', 'zaman', 'kaos'][Math.floor(i / 2) % 4] });
     covers += res.covers;
     challenges += res.challenges;
     rulings += res.rulings;

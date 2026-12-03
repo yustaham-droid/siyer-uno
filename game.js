@@ -2,6 +2,7 @@
 const { COLORS, COLOR_TR, BELT_TR, buildDeck } = require('./cards');
 const QUESTIONS = require('./questions.json');
 const referee = require('./referee');
+const quizgen = require('./quizgen');
 
 const BRIDGE_WINDOW_MS = 8000;  // "Senet göster!" için süre
 const VOTE_MS = 20000;          // oylama süresi
@@ -10,6 +11,18 @@ const QUIZ_MS = 25000;
 const ERKAM_MS = 20000;
 const SPEED_TURN_MS = 10000;    // Hız Modu
 const BOT_DELAY_MS = 1300;
+
+// Oyun modları (kılavuzdaki 4 mod + Kampüs UNO). Hepsi aynı desteyle oynanır.
+const MODES = {
+  klasik: { name: 'Klasik', short: 'Standart kurallar.', desc: 'Renk ya da sayı eşleştir, uymayan kartı Siyer Köprüsü ile bağla.' },
+  turbo: { name: 'Klasik Turbo', short: 'Hız + kombo.', desc: 'Her hamleye 10 saniye. Elindeki aynı sayıdaki kartları tek seferde atabilirsin (kombo); en üstteki kartın rengi geçerli olur.' },
+  kaos: { name: '0 ve 7 Kaosu', short: 'Eller el değiştirir.', desc: '0 atılınca herkes elini oyun yönündeki yanındakine verir. 7 atan, seçtiği oyuncuyla elini takas eder.' },
+  zaman: { name: 'Zaman Tüneli', short: 'Tarihte ileri git.', desc: 'Rengi ya da sayısı tutmasa da Açık Yol’daki olaydan SONRA yaşanmış bir olayın kartını oynayabilirsin. Geçmişe dönemezsin.' },
+  ensar: { name: 'Ensar ve Muhacir', short: '2 kişilik takımlar.', desc: 'Karşılıklı oturan iki oyuncu takım olur ve eşinin kartlarını görür. Takımdan biri elini bitirince takım kazanır. 4 ya da 6 oyuncuyla oynanır.' },
+  kampus: { name: 'Kampüs UNO', short: 'Her sayı kartında soru.', desc: 'Sayı kartı atan önce bir soruyu cevaplar. Doğruysa kart geçer; yanlışsa kart yine geçer ama bir sonraki turunu beklersin. Sorular hazır bankadan ve kartlardan üretilir.' },
+};
+const TEAM_NAMES = ['Ensar', 'Muhacir'];
+const keyOf = (c) => (c.kind === 'number' ? c.name : 'k:' + c.kind);
 
 const shuffle = (a) => {
   for (let i = a.length - 1; i > 0; i--) {
@@ -35,12 +48,20 @@ class Game {
   constructor(players, opts = {}) {
     this.opts = { bonus: true, speed: false, ...opts };
     this.players = players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot }));
+    this.mode = MODES[this.opts.mode] ? this.opts.mode : 'klasik';
+    const ensarFallback = this.mode === 'ensar' && (players.length < 4 || players.length % 2 === 1);
+    if (ensarFallback) this.mode = 'klasik';
+    if (this.mode === 'turbo') this.opts.speed = true;
+    this.gid = Math.random().toString(36).slice(2, 10);
+    this.stats = {};
+    for (const p of this.players) this.stats[p.id] = { correct: 0, wrong: 0, bridgeOk: 0, bridgeBad: 0, combo: 0 };
     const copies = players.length >= 5 ? 2 : 1;
     this.deck = shuffle(buildDeck({ bonus: this.opts.bonus, copies }));
     this.discard = [];
     this.hands = {};
     this.shields = new Set();
     this.saidOku = new Set();
+    this.waitNext = new Set(); // Kampüs UNO: yanlış cevap verenler bir tur bekler
     this.dir = 1;
     this.cur = Math.floor(Math.random() * this.players.length);
     this.pending = { amount: 0, kind: null, plus4Count: 0 };
@@ -67,6 +88,8 @@ class Game {
       first = this.deck.pop();
     }
     this.discard.push(first);
+    if (ensarFallback) this.addLog('Ensar ve Muhacir için 4 ya da 6 oyuncu gerekir; klasik kurallarla oynanıyor.');
+    else if (this.mode !== 'klasik') this.addLog(`Mod: ${MODES[this.mode].name}. ${MODES[this.mode].desc}`);
     this.activeColor = first.color;
     this.activeSym = this.symOf(first);
     this.addLog(`Açık Yol ${this.cardLabel(first)} ile açıldı.`, { card: first.img });
@@ -101,6 +124,23 @@ class Game {
   curPlayer() {
     return this.players[this.cur];
   }
+  // Ensar ve Muhacir: karşılıklı oturanlar (0-2-4 ve 1-3-5) aynı takım.
+  teamOf(id) {
+    return this.mode === 'ensar' ? this.idx(id) % 2 : null;
+  }
+  mates(id) {
+    const t = this.teamOf(id);
+    return t === null ? [] : this.players.filter((p) => p.id !== id && this.teamOf(p.id) === t);
+  }
+  rivals(id) {
+    const t = this.teamOf(id);
+    return this.players.filter((p) => p.id !== id && (t === null || this.teamOf(p.id) !== t));
+  }
+  // Zaman Tüneli: kart, Açık Yol'daki olaydan sonra mı yaşandı?
+  laterThanTop(card) {
+    const a = referee.KB[keyOf(this.topCard())], b = referee.KB[keyOf(card)];
+    return !!a && !!b && b.years[0] > a.years[1];
+  }
   idx(id) {
     return this.players.findIndex((p) => p.id === id);
   }
@@ -132,6 +172,14 @@ class Game {
     return cards;
   }
   question() {
+    // Soruların bir kısmı kartlardan üretilir (kronoloji, tarih, hikâye); Kampüs UNO'da daha çok.
+    if (Math.random() < (this.mode === 'kampus' ? 0.45 : 0.3)) {
+      const g = quizgen.make();
+      if (g) {
+        const options = shuffle([g.a, ...g.wrong.slice(0, 3)]);
+        return { q: g.q, options, answer: options.indexOf(g.a), exp: g.exp || '' };
+      }
+    }
     if (this.usedQuestions.length >= QUESTIONS.length) this.usedQuestions = [];
     let i;
     do i = Math.floor(Math.random() * QUESTIONS.length);
@@ -150,6 +198,7 @@ class Game {
     }
     if (card.wild || card.bonus) return card.kind !== 'isra' || false;
     if (card.color === this.activeColor) return true;
+    if (this.mode === 'zaman' && card.kind === 'number' && this.laterThanTop(card)) return true;
     return this.symOf(card) === this.activeSym;
   }
   canBridge(card) {
@@ -166,6 +215,12 @@ class Game {
   }
   onTurnStart() {
     this.drawnCardId = null;
+    // Kampüs UNO'da yanlış cevap veren bir tur bekler (bekleyen ceza yoksa).
+    for (let i = 0; i < this.players.length && this.pending.amount === 0 && this.waitNext.has(this.curPlayer().id); i++) {
+      this.waitNext.delete(this.curPlayer().id);
+      this.addLog(`${this.curPlayer().name} yanlış cevap yüzünden bu turu bekliyor.`);
+      this.advance(1);
+    }
     const p = this.curPlayer();
     if (this.pending.amount > 0 && this.shields.has(p.id)) {
       this.shields.delete(p.id);
@@ -199,8 +254,15 @@ class Game {
       breakdown[p.id] = s;
       pts += s;
     }
-    this.winner = { id: pid, points: pts, breakdown };
-    this.addLog(`${this.player(pid).name} eli kazandı ve ${pts} puan aldı.`);
+    if (this.mode === 'ensar') {
+      const team = [pid, ...this.mates(pid).map((p) => p.id)];
+      pts = this.players.filter((p) => !team.includes(p.id)).reduce((a, p) => a + breakdown[p.id], 0);
+      this.winner = { id: pid, points: pts, breakdown, team, teamName: TEAM_NAMES[this.teamOf(pid)] };
+      this.addLog(`${this.player(pid).name} elini bitirdi. ${TEAM_NAMES[this.teamOf(pid)]} takımı (${team.map((id) => this.player(id).name).join(' ve ')}) kazandı, ${pts} puan.`);
+    } else {
+      this.winner = { id: pid, points: pts, breakdown };
+      this.addLog(`${this.player(pid).name} eli kazandı ve ${pts} puan aldı.`);
+    }
     this.quiz = this.erkam = this.bridge = null;
     this.turnDeadline = null;
     this.botAt = null;
@@ -233,6 +295,7 @@ class Game {
       if (!this.canBridge(card)) throw new GameError('Bu kart köprüyle oynanamaz.');
       const text = String(bridge.text || '').trim().slice(0, 240);
       if (text.length < 8) throw new GameError('Köprü cümlesi çok kısa.');
+      if (opts.combo && opts.combo.length) throw new GameError('Köprüyle kombo yapılamaz.');
       if (!BRIDGE_TYPES[bridge.type]) throw new GameError('Köprü türünü seç.');
       this.validateOpts(pid, card, opts);
       this.takeFromHand(pid, cardId);
@@ -260,8 +323,43 @@ class Game {
       return;
     }
     this.validateOpts(pid, card, opts);
+    const combo = this.comboCards(pid, card, opts.combo);
     this.takeFromHand(pid, cardId);
-    this.applyCard(pid, card, opts);
+    for (const c of combo) this.takeFromHand(pid, c.id);
+    if (this.mode === 'kampus' && card.kind === 'number') {
+      // Kampüs UNO: kart masaya gitmeden önce soru.
+      this.phase = 'quiz';
+      this.quiz = { pid, reason: 'kampus', card, combo, opts, ...this.question(), deadline: Date.now() + QUIZ_MS };
+      this.turnDeadline = null;
+      this.botAt = this.player(pid).bot ? Date.now() + BOT_DELAY_MS * 1.5 : null;
+      return;
+    }
+    this.playCards(pid, card, combo, opts);
+  }
+
+  // Klasik Turbo: aynı sayıdaki kartlar tek seferde atılır.
+  comboCards(pid, card, ids) {
+    if (!Array.isArray(ids) || !ids.length) return [];
+    if (this.mode !== 'turbo') throw new GameError('Kombo yalnızca Klasik Turbo modunda yapılır.');
+    if (card.kind !== 'number') throw new GameError('Kombo yalnızca sayı kartlarıyla yapılır.');
+    const hand = this.hands[pid];
+    const out = [];
+    for (const id of ids) {
+      const c = hand.find((x) => x.id === id);
+      if (!c || c.id === card.id || out.includes(c)) throw new GameError('Kombo kartı elinde değil.');
+      if (c.kind !== 'number' || c.value !== card.value) throw new GameError('Kombodaki kartların hepsi aynı sayıda olmalı.');
+      out.push(c);
+    }
+    return out;
+  }
+  playCards(pid, card, combo, opts) {
+    if (!combo || !combo.length) return this.applyCard(pid, card, opts);
+    const all = [card, ...combo];
+    const last = all.pop();
+    for (const c of all) this.discard.push(c);
+    this.stats[pid].combo++;
+    this.addLog(`${this.player(pid).name} kombo yaptı: ${combo.length + 1} tane ${card.value} attı.`);
+    this.applyCard(pid, last, opts);
   }
 
   validateOpts(pid, card, opts) {
@@ -287,6 +385,12 @@ class Game {
 
     switch (card.kind) {
       case 'number':
+        if (this.mode === 'kaos' && (card.value === 0 || card.value === 7)) {
+          if (this.checkWin()) return;
+          if (card.value === 0) this.rotateHands();
+          else this.swapHands(pid, opts.target);
+        }
+        return this.endTurn(1);
       case 'wild':
         return this.endTurn(1);
       case 'plus2':
@@ -379,6 +483,26 @@ class Game {
     }
   }
 
+  // 0 ve 7 Kaosu
+  rotateHands() {
+    const ids = this.players.map((p) => p.id);
+    const n = ids.length;
+    const old = ids.map((id) => this.hands[id]);
+    ids.forEach((id, i) => (this.hands[ids[(((i + this.dir) % n) + n) % n]] = old[i]));
+    for (const id of ids) if (this.hands[id].length > 1) this.saidOku.delete(id);
+    this.addLog(`0 Kaosu: herkes elini ${this.dir === 1 ? 'saat yönünde' : 'saatin tersi yönünde'} yanındakine verdi.`);
+    ids.forEach((id, i) => this.privateEvents.push({ to: id, type: 'toast', data: `0 Kaosu: elin ${this.player(ids[(((i + this.dir) % n) + n) % n]).name} oyuncusuna geçti, ${this.player(ids[(((i - this.dir) % n) + n) % n]).name} oyuncusunun eli sana geldi.` }));
+  }
+  swapHands(pid, targetId) {
+    let t = this.player(targetId);
+    if (!t || t.id === pid) t = this.rivals(pid).sort((a, b) => this.hands[a.id].length - this.hands[b.id].length)[0];
+    if (!t) return;
+    [this.hands[pid], this.hands[t.id]] = [this.hands[t.id], this.hands[pid]];
+    for (const id of [pid, t.id]) if (this.hands[id].length > 1) this.saidOku.delete(id);
+    this.addLog(`7 Kaosu: ${this.player(pid).name} ile ${t.name} ellerini takas etti.`);
+    this.privateEvents.push({ to: t.id, type: 'toast', data: `${this.player(pid).name} 7 attı ve elini seninkiyle değiştirdi.` });
+  }
+
   // İsrâ Yıldızı: sıra beklemeden, ortadaki kartın birebir aynısıyla birlikte.
   isra(pid, israId, dupId, opts = {}) {
     if (this.phase !== 'play') throw new GameError('Şu an bekleniyor…');
@@ -449,6 +573,7 @@ class Game {
     const me = this.player(pid);
     this.quiz = null;
     this.phase = 'play';
+    this.stats[pid][ok ? 'correct' : 'wrong']++;
     this.addLog(`${me.name} “${q.q}” sorusunu ${ok ? 'doğru' : 'yanlış'} cevapladı. Cevap: ${q.options[q.answer]}.`);
     // Herkes doğru cevabı ve kısa açıklamasını görsün: soru sınıfta öğretici olsun.
     this.lastQuiz = {
@@ -467,6 +592,12 @@ class Game {
       let amount = this.pending.amount;
       if (ok) amount = Math.max(1, amount - 3 * this.pending.plus4Count);
       this.takePenalty(pid, amount);
+    } else if (q.reason === 'kampus') {
+      if (!ok) {
+        this.waitNext.add(pid);
+        this.addLog(`${me.name} yanlış cevap verdi: kartı masaya gitti ama bir sonraki turunu bekleyecek.`);
+      }
+      this.playCards(pid, q.card, q.combo, q.opts);
     }
   }
 
@@ -558,6 +689,7 @@ class Game {
     this.bridge = null;
     this.phase = 'play';
     const me = this.player(b.pid);
+    this.stats[b.pid][ok ? 'bridgeOk' : 'bridgeBad']++;
     if (ok) {
       if (b.verdict && !b.challenger) {
         this.addLog(`Köprü geçerli sayıldı (${detail}).`);
@@ -639,7 +771,7 @@ class Game {
 
   botMove(pid) {
     const hand = this.hands[pid];
-    const others = this.players.filter((p) => p.id !== pid);
+    const others = this.rivals(pid);
     const colorCount = {};
     for (const c of hand) if (c.color) colorCount[c.color] = (colorCount[c.color] || 0) + 1;
     const bestColor = COLORS.slice().sort((a, b) => (colorCount[b] || 0) - (colorCount[a] || 0))[0];
@@ -660,8 +792,9 @@ class Game {
       // Önce renkli kartlar, jokerleri sona sakla.
       candidates.sort((a, b) => (a.wild ? 1 : 0) - (b.wild ? 1 : 0) || (a.bonus ? 1 : 0) - (b.bonus ? 1 : 0));
       const c = candidates[0];
-      if (hand.length === 2 && Math.random() < 0.8) this.saidOku.add(pid), this.addLog(`${this.player(pid).name}: “OKU!”`);
-      return this.play(pid, c.id, optsFor(c));
+      const combo = this.mode === 'turbo' && c.kind === 'number' && !this.drawnCardId ? hand.filter((x) => x !== c && x.kind === 'number' && x.value === c.value).map((x) => x.id) : [];
+      if (hand.length - combo.length === 2 && Math.random() < 0.8) this.saidOku.add(pid), this.addLog(`${this.player(pid).name}: “OKU!”`);
+      return this.play(pid, c.id, { ...optsFor(c), combo });
     }
     if (this.drawnCardId) return this.pass(pid);
     return this.draw(pid);
@@ -675,8 +808,12 @@ class Game {
     const isMyTurn = me && this.curPlayer().id === pid && this.phase === 'play';
     return {
       phase: this.phase,
+      mode: this.mode,
+      gid: this.gid,
+      myStats: me ? this.stats[pid] : null,
+      partners: me && this.mode === 'ensar' ? this.mates(pid).map((p) => ({ id: p.id, name: p.name, hand: this.hands[p.id] })) : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, bot: p.bot,
+        id: p.id, name: p.name, bot: p.bot, team: this.teamOf(p.id),
         count: this.hands[p.id].length,
         shield: this.shields.has(p.id),
         saidOku: this.saidOku.has(p.id),
@@ -695,7 +832,7 @@ class Game {
       drawnCardId: isMyTurn ? this.drawnCardId : null,
       turnDeadline: this.turnDeadline,
       quiz: this.quiz && {
-        pid: this.quiz.pid, reason: this.quiz.reason, deadline: this.quiz.deadline,
+        pid: this.quiz.pid, reason: this.quiz.reason, deadline: this.quiz.deadline, card: this.quiz.card || null,
         ...(this.quiz.pid === pid ? { q: this.quiz.q, options: this.quiz.options } : {}),
       },
       erkam: this.erkam && {
@@ -715,4 +852,4 @@ class Game {
   }
 }
 
-module.exports = { Game, GameError, BRIDGE_TYPES, referee };
+module.exports = { Game, GameError, BRIDGE_TYPES, MODES, TEAM_NAMES, referee };

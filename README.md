@@ -104,6 +104,16 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
 - Çevrimiçi oda: 2-8 kişi (5+ oyuncuda çift deste), bot eklenebilir, öğretmen-hakem modu.
 - Tüm klasik ve bonus kartlar, Siyer Köprüsü, OKU!/Yakala, Hilfülfudul ve Hira soruları, Hız Modu,
   puan tablosu ve rütbeler.
+- Oyun modları (`game.js` içinde `MODES`): Klasik, Klasik Turbo (hız + aynı sayıdan kombo), 0 ve 7 Kaosu
+  (0'da eller döner, 7'de takas), Zaman Tüneli (sonraki olayın kartı her zaman oynanır), Ensar ve Muhacir
+  (4/6 kişi, karşılıklı takımlar, eşinin eli görünür), Kampüs UNO (her sayı kartında soru; yanlışta bir tur beklenir).
+  Test: `node test/modes.test.js`.
+- Soru üretici (`quizgen.js`): kartların hikâye ve tarihlerinden “hangisi önce”, “ne zaman”, “hangi kartın
+  hikâyesi” soruları üretir; `questions.json`daki 189 sorunun yanına yüzlerce soru ekler.
+- Altın, seviye, kupa ligi ve kupa dolabı (`public/profile.js`): cihazda `localStorage`'da saklanır.
+- Karakterler (`public/chars.js`): 3 ücretsiz, 6 altınla açılan maskot. 3D karakter eklemek için `.glb` dosyasını
+  `public/chars/` altına koy, listede karaktere `model: 'chars/ad.glb'` ve isteğe bağlı `poster: 'chars/ad.png'` ekle.
+  3D görüntüleyici (`public/vendor/model-viewer.min.js`) ilk 3D karakter eklenince projeye konur.
 
 ## Soruları değiştirmek
 
@@ -122,7 +132,8 @@ Değiştirdikten sonra `npm run build` (uygulama için) ve sunucuyu yeniden baş
 | `public/engine.js` | `npm run build` ile üretilir, elle düzenleme |
 | `android/` | Android projesi (WebView, ek kütüphane yok) |
 | `scripts/` | `build-web.js`, `make_icons.py`, `make_store_art.py` |
-| `test/` | `node test/cards.test.js`, `node test/online.test.js` (sunucu açıkken) |
+| `quizgen.js` | Kartlardan otomatik soru üretir |
+| `test/` | `node test/cards.test.js`, `referee`, `modes`, `teams`, `online` (sunucu açıkken) |
 
 ## Bilinen not
 

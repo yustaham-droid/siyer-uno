@@ -2,7 +2,7 @@
    Takım modunda aynı ekranda birden fazla insan oyuncu (takım) sırayla oynar: sıra başka bir takıma
    geçince masa perdelenir, takım dokununca kendi kartlarını görür. */
 (() => {
-  const BOT_NAMES = ['Ensar', 'Muhacir', 'Kervan', 'Hira', 'Sabır', 'Emin'];
+  const BOT_NAMES = ['Kervan', 'Hira', 'Sabır', 'Emin', 'Vefa', 'Nur'];
   const rankOf = (w) => (w >= 5 ? 'Siyer Üstadı' : w >= 2 ? 'Sahabi' : 'Çırak');
   const QUIZ_MS = 25000;
   const ERKAM_MS = 20000;
@@ -11,9 +11,9 @@
   const TEAM_VERDICT_MS = 25000; // takım modunda akıllı hakemin kararını sınıf okusun, öğretmen isterse değiştirsin
 
   class LocalTable {
-    constructor({ name, teams = null, bots = 3, bonus = true, speed = false, smartRef = true }) {
+    constructor({ name, teams = null, bots = 3, bonus = true, speed = false, smartRef = true, mode = 'klasik' }) {
       this.handlers = {};
-      this.opts = { bonus, speed, smartRef };
+      this.opts = { bonus, speed, smartRef, mode };
       this.teamMode = Array.isArray(teams) && teams.length > 1;
       this.members = this.teamMode
         ? teams.map((n, i) => ({ id: 't' + i, name: n, bot: false, role: 'player' }))
@@ -79,9 +79,12 @@
       const g = this.game;
       if (g && g.phase === 'over' && !g.scored) {
         g.scored = true;
-        const sc = (this.scores[g.winner.id] ||= { points: 0, wins: 0 });
-        sc.points += g.winner.points;
-        sc.wins += 1;
+        // Ensar ve Muhacir'de takımın iki oyuncusu da eli kazanmış sayılır.
+        for (const id of g.winner.team || [g.winner.id]) {
+          const sc = (this.scores[id] ||= { points: 0, wins: 0 });
+          sc.points += g.winner.points;
+          sc.wins += 1;
+        }
       }
       if (this.teamMode) {
         const a = this.actor();
@@ -140,7 +143,7 @@
         // Takım modunda itiraz eden takım düğmeden seçilir; diğer hamleler sırası gelen takımındır.
         const id = this.teamMode && a.as && this.humans.includes(a.as) ? a.as : this.viewer;
         switch (a.type) {
-          case 'play': g.play(id, a.cardId, { color: a.color, target: a.target, bridge: a.bridge }); break;
+          case 'play': g.play(id, a.cardId, { color: a.color, target: a.target, bridge: a.bridge, combo: Array.isArray(a.combo) ? a.combo : [] }); break;
           case 'isra': g.isra(id, a.israId, a.cardId, { color: a.color, target: a.target }); break;
           case 'draw': g.draw(id); break;
           case 'pass': g.pass(id); break;

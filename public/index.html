@@ -109,10 +109,15 @@
           <div class="rule"><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l2.6 4.4L17.6 4l-1.4 5L20 10l-3.8 1 1.4 5-5-1.4L10 19l-2.6-4.4L2.4 16l1.4-5L0 10l3.8-1-1.4-5 5 1.4z" /></svg><span></span></div>
           <p class="tagline">Peygamberimizin Hayatı, 1. ünite kart oyunu</p>
         </div>
+        <button id="profileBar" class="profile-bar" type="button" aria-label="Karakterler ve profil"></button>
         <nav class="menu-list">
           <button class="menu-item primary" id="mPlayBots"><b>Botlarla oyna</b><small>İnternet gerekmez. 1-5 rakip.</small></button>
           <button class="menu-item" id="mTeams"><b>Tahtada takımlarla</b><small>Telefon gerekmez. Takımlar sırayla tahtaya gelir.</small></button>
           <button class="menu-item" id="mOnline"><b>Arkadaşlarla oyna</b><small>Oda kur ya da kodla katıl.</small></button>
+          <div class="menu-pair">
+            <button class="menu-item" id="mChars"><b>Karakterler</b><small>Altınla yeni karakter al.</small></button>
+            <button class="menu-item" id="mCups"><b>Kupa dolabı</b><small>Seviye, lig ve kupalar.</small></button>
+          </div>
           <button class="menu-item" id="mAlbum"><b>Kart albümü</b><small>123 kartın hepsi ve ne işe yaradıkları.</small></button>
           <button class="menu-item" id="mRules"><b>Nasıl oynanır</b><small>Kurallar, köprüler, özel kartlar.</small></button>
         </nav>
@@ -176,6 +181,10 @@
         </div>
         <div>
           <h2>Ayarlar</h2>
+          <label class="field">Oyun modu
+            <select id="optMode"></select>
+          </label>
+          <p id="modeDesc" class="note mode-desc"></p>
           <div class="settings">
             <label class="check"><input type="checkbox" id="optBonus" /> Bonus kartlar (123 kartlık deste)</label>
             <label class="check"><input type="checkbox" id="optSpeed" /> Hız Modu: her hamleye 10 saniye</label>
@@ -186,6 +195,25 @@
           <p id="waitHost" class="note">Oda kurucusu başlatınca oyun açılacak.</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- Karakterler -->
+  <section id="chars" class="screen hidden">
+    <div class="sheet paper chars-sheet">
+      <button class="back-btn" data-back aria-label="Menüye dön">Menü</button>
+      <h2 class="sheet-title">Karakterler</h2>
+      <p class="note">Oyunda masadaki simgen seçtiğin karakter olur. Yeni karakterleri oyunlarda kazandığın altınla alırsın.</p>
+      <div id="charsBody"></div>
+    </div>
+  </section>
+
+  <!-- Kupa dolabı -->
+  <section id="cups" class="screen hidden">
+    <div class="sheet paper cups-sheet">
+      <button class="back-btn" data-back aria-label="Menüye dön">Menü</button>
+      <h2 class="sheet-title">Kupa dolabı</h2>
+      <div id="cupsBody"></div>
     </div>
   </section>
 
@@ -241,7 +269,9 @@
             <button id="okuBtn" class="btn">OKU!</button>
             <button id="israBtn" class="btn primary hidden">İsrâ ile şimdi oyna</button>
             <span id="myBadges" class="shield"></span>
+            <span id="myAvatar" class="my-avatar"></span>
           </div>
+          <div id="partnerHand" class="partner hidden"></div>
           <div id="hand" class="hand"></div>
           <div id="handHint" class="hand-hint"></div>
           <div id="spectatorNote" class="spectator-note hidden">İzliyorsun. Yeni elde oda kurucusu seni oyuncu yapabilir.</div>
@@ -274,6 +304,8 @@
   <script src="vendor/socket.io.min.js"></script>
   <script src="engine.js"></script>
   <script src="local.js"></script>
+  <script src="chars.js"></script>
+  <script src="profile.js"></script>
   <script src="rules.js"></script>
   <script src="client.js"></script>
 </body>

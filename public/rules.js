@@ -52,4 +52,22 @@ window.RULES_HTML = `
 
 <h3>Hız Modu</h3>
 <p>Açıksa herkesin hamle için 10 saniyesi olur. Süre dolarsa otomatik kart çekilir ve sıra geçer.</p>
+
+<h3>Oyun modları</h3>
+<p>Aynı desteyle altı farklı oyun oynanır. Modu botlu masada, tahtada ve çevrimiçi odanın ayarlarında seçersin.</p>
+<table>
+  <tr><td>Klasik</td><td>Yukarıdaki kurallar.</td></tr>
+  <tr><td>Klasik Turbo</td><td>Her hamleye 10 saniye. Elinde aynı sayıdan birden çok kart varsa (ör. Mavi 4 + Yeşil 4 + Sarı 4) hepsini tek seferde atabilirsin (kombo). En son atılan kartın rengi geçerli olur.</td></tr>
+  <tr><td>0 ve 7 Kaosu</td><td>0 atılınca herkes elini oyun yönündeki yanındakine verir. 7 atan, seçtiği oyuncuyla elini takas eder.</td></tr>
+  <tr><td>Zaman Tüneli</td><td>Rengi ya da sayısı tutmasa da, Açık Yol’daki olaydan sonra yaşanmış bir olayın kartını oynayabilirsin. Kartların üstünde tarihleri yazar. Geçmişe dönemezsin.</td></tr>
+  <tr><td>Ensar ve Muhacir</td><td>4 ya da 6 kişiyle oynanır. Karşılıklı oturanlar takım olur ve eşinin kartlarını görür. Takımdan biri elini bitirince takım kazanır.</td></tr>
+  <tr><td>Kampüs UNO</td><td>Sayı kartı atan önce bir soruyu cevaplar. Doğruysa kart geçer ve altın kazanır; yanlışsa kart yine geçer ama bir sonraki turunu bekler. Sorular 189 soruluk bankadan ve kartlardan üretilen yüzlerce sorudan gelir.</td></tr>
+</table>
+
+<h3>Altın, seviye ve kupalar</h3>
+<p>Her elden sonra altın ve XP kazanırsın: ele katılmak 10, her doğru cevap 5, her geçerli köprü 8, her kombo 3, eli kazanmak 40 altın. XP biriktikçe seviye atlarsın (Çırak, Talebe, Kervancı, Kâtip, Âlim, Siyer Üstadı); her yeni seviye 50 altın getirir.</p>
+<p>Kazandığın her el 30 kupa, kaybettiğin her el 10 kupa demektir. Kupalar seni Bronz’dan Gümüş, Altın, Elmas ve Siyer Şampiyonu ligine taşır. Kupa dolabında ilk zafer, 50 doğru cevap, köprü mimarı gibi kupalar vardır; her biri bir kez kazanılır ve altın verir. Bunlar bu cihazda saklanır.</p>
+
+<h3>Karakterler</h3>
+<p>Masada adının yanında seçtiğin karakter görünür. Deve, güvercin ve kuzu baştan senindir; kedi, ceylan, şahin, at, baykuş ve efsanevi Altın Deve altınla alınır.</p>
 `;

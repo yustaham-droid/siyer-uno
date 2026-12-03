@@ -18,13 +18,20 @@ const ok = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.ex
 
 (async () => {
   const A = client('Ali'), B = client('Ayşe'), C = client('Can');
-  A.s.emit('create', { name: 'Ali' });
+  A.s.emit('create', { name: 'Ali', avatar: 'kedi' });
   await wait(300);
   const code = A.joined.code;
   B.s.emit('join', { code, name: 'Ayşe' });
   C.s.emit('join', { code, name: 'Can' });
   await wait(300);
   ok(A.state.room.members.length === 3, '3 oyuncu lobide');
+  ok(A.state.room.members[0].avatar === 'kedi' && A.state.room.members[1].avatar === null, 'seçilen karakter odada görünüyor');
+  A.s.emit('setOpts', { bonus: true, speed: false, smartRef: true, mode: 'turbo' });
+  await wait(200);
+  ok(A.state.room.opts.mode === 'turbo' && A.state.room.opts.speed === true, 'Turbo modu seçildi, hız modu açıldı');
+  A.s.emit('setOpts', { bonus: true, speed: false, smartRef: true, mode: 'yok-boyle-mod' });
+  await wait(200);
+  ok(A.state.room.opts.mode === 'klasik', 'bilinmeyen mod klasiğe döner');
   B.s.emit('start');
   await wait(200);
   ok(B.errs.some((e) => /kurucu/.test(e)), 'kurucu olmayan başlatamaz');

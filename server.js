@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { Game, GameError } = require('./game');
+const { Game, GameError, MODES } = require('./game');
 const { EFFECT_TEXT, COLOR_TR, BELT_TR } = require('./cards');
 
 const PORT = process.env.PORT || 3000;
@@ -32,7 +32,7 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 const rooms = new Map();
-const BOT_NAMES = ['Bot Ensar', 'Bot Muhacir', 'Bot Kervan', 'Bot Hira', 'Bot Sabır', 'Bot Emin', 'Bot Vefa'];
+const BOT_NAMES = ['Bot Kervan', 'Bot Hira', 'Bot Sabır', 'Bot Emin', 'Bot Vefa', 'Bot Nur', 'Bot Sevr'];
 const MAX_PLAYERS = 8;
 
 const rid = () => crypto.randomBytes(6).toString('hex');
@@ -50,6 +50,8 @@ function rankOf(wins) {
 }
 const inPlay = (room) => !!room.game && room.game.phase !== 'over';
 const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 18) || 'Oyuncu';
+// Karakter kimliği (public/chars.js): yalnızca küçük harf, rakam ve tire.
+const cleanAvatar = (a) => (/^[a-z0-9-]{1,24}$/.test(String(a || '')) ? String(a) : null);
 
 function publicRoom(room) {
   return {
@@ -58,7 +60,7 @@ function publicRoom(room) {
     opts: room.opts,
     started: !!room.game,
     members: room.members.map((m) => ({
-      id: m.id, name: m.name, bot: m.bot, role: m.role, connected: m.bot || m.connected,
+      id: m.id, name: m.name, bot: m.bot, role: m.role, connected: m.bot || m.connected, avatar: m.avatar || null,
       score: room.scores[m.id]?.points || 0, wins: room.scores[m.id]?.wins || 0,
       rank: rankOf(room.scores[m.id]?.wins || 0),
     })),
@@ -83,9 +85,11 @@ function broadcast(room) {
     if (room.game.phase === 'over' && !room.game.scored) {
       room.game.scored = true;
       const w = room.game.winner;
-      const sc = (room.scores[w.id] ||= { points: 0, wins: 0 });
-      sc.points += w.points;
-      sc.wins += 1;
+      for (const id of w.team || [w.id]) {
+        const sc = (room.scores[id] ||= { points: 0, wins: 0 });
+        sc.points += w.points;
+        sc.wins += 1;
+      }
       // Puan güncellendi, tekrar yayınla.
       broadcast(room);
     }
@@ -112,23 +116,26 @@ io.on('connection', (socket) => {
     broadcast(room);
   }
 
-  socket.on('create', ({ name, teacher }) => {
+  socket.on('create', ({ name, teacher, avatar } = {}) => {
     const code = newCode();
-    const m = { id: rid(), token: rid() + rid(), name: cleanName(name), bot: false, role: teacher ? 'teacher' : 'player' };
-    const room = { code, hostId: m.id, members: [m], opts: { bonus: true, speed: false, smartRef: true }, game: null, scores: {}, lastActive: Date.now() };
+    const m = { id: rid(), token: rid() + rid(), name: cleanName(name), avatar: cleanAvatar(avatar), bot: false, role: teacher ? 'teacher' : 'player' };
+    const room = { code, hostId: m.id, members: [m], opts: { bonus: true, speed: false, smartRef: true, mode: 'klasik' }, game: null, scores: {}, lastActive: Date.now() };
     rooms.set(code, room);
     attach(room, m);
   });
 
-  socket.on('join', ({ code, name, token }) => {
+  socket.on('join', ({ code, name, token, avatar } = {}) => {
     const room = rooms.get(String(code || '').toUpperCase().trim());
     if (!room) return fail('Oda bulunamadı.');
     room.lastActive = Date.now();
     const existing = token && room.members.find((x) => x.token === token);
-    if (existing) return attach(room, existing);
+    if (existing) {
+      if (cleanAvatar(avatar)) existing.avatar = cleanAvatar(avatar);
+      return attach(room, existing);
+    }
     const players = room.members.filter((x) => x.role === 'player');
     const role = inPlay(room) || players.length >= MAX_PLAYERS ? 'spectator' : 'player';
-    const m = { id: rid(), token: rid() + rid(), name: cleanName(name), bot: false, role };
+    const m = { id: rid(), token: rid() + rid(), name: cleanName(name), avatar: cleanAvatar(avatar), bot: false, role };
     room.members.push(m);
     attach(room, m);
   });
@@ -174,7 +181,8 @@ io.on('connection', (socket) => {
 
   socket.on('setOpts', hostOnly((room, _m, opts) => {
     if (inPlay(room)) throw new Error('Oyun sürerken değiştirilemez.');
-    room.opts = { bonus: !!opts.bonus, speed: !!opts.speed, smartRef: !!opts.smartRef };
+    const mode = MODES[opts.mode] ? opts.mode : 'klasik';
+    room.opts = { bonus: !!opts.bonus, speed: !!opts.speed || mode === 'turbo', smartRef: !!opts.smartRef, mode };
   }));
 
   socket.on('start', hostOnly((room) => {
@@ -201,7 +209,7 @@ io.on('connection', (socket) => {
     const g = room.game;
     try {
       switch (a.type) {
-        case 'play': g.play(m.id, a.cardId, { color: a.color, target: a.target, bridge: a.bridge }); break;
+        case 'play': g.play(m.id, a.cardId, { color: a.color, target: a.target, bridge: a.bridge, combo: Array.isArray(a.combo) ? a.combo.slice(0, 8).map(String) : [] }); break;
         case 'isra': g.isra(m.id, a.israId, a.cardId, { color: a.color, target: a.target }); break;
         case 'draw': g.draw(m.id); break;
         case 'pass': g.pass(m.id); break;

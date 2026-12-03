@@ -3,6 +3,16 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const { COLOR_TR, BELT_TR, EFFECT_TEXT, buildDeck, infoFor } = window.SiyerCards;
+  const { MODES, TEAM_NAMES } = window.SiyerEngine;
+  const Prof = window.SiyerProfile;
+  const Chars = window.SiyerChars;
+  const modeName = (m) => (MODES[m] || MODES.klasik).name;
+  // Oyuncunun karakteri: kendi seçimi; botlar ve takımlar adlarına göre sabit bir karakter alır.
+  const avatarOf = (id, cls = '') => {
+    const m = S && S.room.members.find((x) => x.id === id);
+    const mine = S && id === S.me.id && !S.room.teams;
+    return Chars.avatarHTML(mine ? Prof.get().avatar : m && m.avatar, m ? m.name : id, cls);
+  };
   // Kartın Siyer'deki karşılığı: adı, ne zaman olduğu ve kısa hikâyesi.
   const whenTag = (inf) => (inf && inf.when ? `<span class="when">${esc(inf.when)}</span>` : '');
   const storyHTML = (c, head = '') => {
@@ -54,11 +64,14 @@
   function cardHTML(c, extra = '', attrs = '', lazy = false) {
     const colored = c.color && c.kind !== 'number' ? ` colored c-${c.color}` : '';
     const tip = label(c) + (EFFECT_TEXT[c.kind] ? '. ' + EFFECT_TEXT[c.kind] : '');
-    return `<div class="card${colored} ${extra}" title="${esc(tip)}" ${attrs}><img src="cards/p${c.img}.webp" alt="${esc(label(c))}"${lazy ? ' loading="lazy"' : ''} /></div>`;
+    const inf = S && S.game && S.game.mode === 'zaman' && screen === 'game' ? infoFor(c) : null;
+    const chip = inf && inf.when ? `<span class="when-chip">${esc(inf.when)}</span>` : '';
+    return `<div class="card${colored} ${extra}" title="${esc(tip)}" ${attrs}><img src="cards/p${c.img}.webp" alt="${esc(label(c))}"${lazy ? ' loading="lazy"' : ''} />${chip}</div>`;
   }
   function show(name) {
     screen = name;
-    for (const s of ['menu', 'online', 'lobby', 'album', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
+    for (const s of ['menu', 'online', 'lobby', 'album', 'chars', 'cups', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
+    if (name === 'menu') renderProfileBar();
   }
   const myPlayer = () => S && S.game && S.game.players.find((p) => p.id === S.me.id);
   const nameOf = (id) => (S.room.members.find((m) => m.id === id) || {}).name || '?';
@@ -195,7 +208,29 @@
       o.target = await pickTarget(card.kind === 'elemin' ? 'Kimin eline bakacaksın?' : 'Kiminle kart takas edeceksin?');
       if (!o.target) return null;
     }
+    if (S.game.mode === 'kaos' && card.kind === 'number' && card.value === 7) {
+      o.target = await pickTarget('7 Kaosu: kiminle elini değiştireceksin?');
+      if (!o.target) return null;
+    }
     return o;
+  }
+  // Klasik Turbo: elindeki aynı sayıdaki kartları da birlikte atmak ister misin?
+  async function comboFor(card) {
+    const g = S.game;
+    if (g.mode !== 'turbo' || card.kind !== 'number' || g.drawnCardId) return [];
+    const same = g.hand.filter((c) => c.id !== card.id && c.kind === 'number' && c.value === card.value);
+    if (!same.length) return [];
+    return ask(
+      `<h3>Kombo!</h3><p class="muted">Elinde başka ${card.value} kartları da var. İşaretlediklerin bu kartla birlikte atılır. En son atılan kartın rengi geçerli olur.</p>
+       <div class="cards-row combo-row">${same.map((c) => cardHTML(c, 'sel', `data-cid="${c.id}"`)).join('')}</div>
+       <div class="row"><button class="btn primary" id="cAll">Seçilenleri de at</button><button class="btn" id="cOne">Yalnızca bu kartı at</button></div>`,
+      (box, done) => {
+        box.querySelectorAll('[data-cid]').forEach((el) => (el.onclick = () => el.classList.toggle('sel')));
+        box.querySelector('#cAll').onclick = () => done([...box.querySelectorAll('[data-cid].sel')].map((el) => el.dataset.cid));
+        box.querySelector('#cOne').onclick = () => done([]);
+      },
+      { closeLabel: 'Vazgeç' }
+    );
   }
 
   // ---------- bağlantılar ----------
@@ -229,13 +264,13 @@
     show('menu');
   }
   const smartPref = () => localStorage.getItem('siyeruno:smartRef') !== '0';
-  function startLocal({ bots, bonus, speed, teams = null, smartRef = smartPref() }) {
+  function startLocal({ bots, bonus, speed, teams = null, smartRef = smartPref(), mode: gameMode = 'klasik' }) {
     localStorage.setItem('siyeruno:smartRef', smartRef ? '1' : '0');
     if (mode === 'online' && socket) socket.emit('leave');
     if (net && mode === 'local') net.close();
     chats = [];
     mode = 'local';
-    net = new window.LocalTable({ name: getStoredName() || 'Sen', teams, bots, bonus, speed, smartRef });
+    net = new window.LocalTable({ name: getStoredName() || 'Sen', teams, bots, bonus, speed, smartRef, mode: gameMode });
     bindCommon(net);
     net.on('exit', leaveTable);
   }
@@ -255,7 +290,7 @@
       if (warned && mode === 'online') toast('Sunucuya bağlanıldı.');
       warned = false;
       if (mode === 'online' && code && localStorage.getItem(tokenKey(code))) {
-        socket.emit('join', { code, name: getStoredName() || 'Oyuncu', token: localStorage.getItem(tokenKey(code)) });
+        socket.emit('join', { code, name: getStoredName() || 'Oyuncu', token: localStorage.getItem(tokenKey(code)), avatar: Prof.get().avatar });
       }
     });
     socket.on('connect_error', () => {
@@ -286,11 +321,40 @@
     $('#helloName').textContent = n ? `Oyuncu: ${n}` : '';
   }
   renderHello();
+
+  // ---------- profil: altın, seviye, kupa ----------
+  function renderProfileBar() {
+    const P = Prof.get();
+    const L = Prof.level();
+    const lg = Prof.league();
+    $('#profileBar').innerHTML = `${Chars.avatarHTML(P.avatar, '', 'big')}
+      <span class="pb-main"><b>${esc(getStoredName() || 'Oyuncu')}</b><small>Seviye ${L.level} · ${Prof.title(L.level)}</small>
+        <span class="xpbar" title="${L.into}/${L.need} XP"><i style="width:${Math.round((L.into / L.need) * 100)}%"></i></span></span>
+      <span class="pb-stats"><span class="gold" title="Altın"><i class="coin"></i>${P.gold}</span><span class="cup" style="--lc:${lg.color}" title="${esc(lg.name)}"><i class="trophy"></i>${P.cups}</span></span>`;
+  }
+  renderProfileBar();
+  $('#profileBar').onclick = () => openChars();
+  $('#mChars').onclick = () => openChars();
+  $('#mCups').onclick = () => openCups();
+
+  // Mod seçici: botlu masada, tahtada ve lobide aynı açıklamalar.
+  const modeButtons = (keys, sel) =>
+    `<div class="modes" role="radiogroup" aria-label="Oyun modu">${keys.map((k) => `<button type="button" data-mode="${k}" class="${k === sel ? 'sel' : ''}" role="radio" aria-checked="${k === sel}"><b>${esc(MODES[k].name)}</b><small>${esc(MODES[k].short)}</small></button>`).join('')}</div><p class="mode-desc muted small" data-mdesc>${esc(MODES[sel].desc)}</p>`;
+  const bindModes = (box, onPick) =>
+    box.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
+      box.querySelectorAll('[data-mode]').forEach((x) => (x.classList.toggle('sel', x === b), x.setAttribute('aria-checked', x === b)));
+      box.querySelector('[data-mdesc]').textContent = MODES[b.dataset.mode].desc;
+      onPick(b.dataset.mode);
+    }));
+
   $('#mPlayBots').onclick = () => {
     let bots = Number(localStorage.getItem('siyeruno:bots') || 3);
+    let gmode = MODES[localStorage.getItem('siyeruno:mode')] ? localStorage.getItem('siyeruno:mode') : 'klasik';
     ask(
       `<h3>Botlarla oyna</h3>
        <label class="field">Adın<input id="bName" maxlength="18" value="${esc(getStoredName())}" placeholder="ör. Yusuf" autocomplete="off" /></label>
+       <p class="muted small" style="margin:14px 0 0">Oyun modu</p>
+       ${modeButtons(Object.keys(MODES), gmode)}
        <p class="muted small" style="margin:14px 0 0">Rakip sayısı</p>
        <div class="seg" id="bSeg">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${n === bots ? 'sel' : ''}">${n}</button>`).join('')}</div>
        <div class="settings">
@@ -300,16 +364,31 @@
        </div>
        <div class="row"><button class="btn primary" id="bGo">Masaya otur</button></div>`,
       (box, done) => {
+        // Ensar ve Muhacir 4 ya da 6 kişiyle (3 ya da 5 bot); Turbo hız modunu açar.
+        const sync = () => {
+          const ensar = gmode === 'ensar';
+          if (ensar && bots !== 3 && bots !== 5) bots = 3;
+          box.querySelectorAll('[data-n]').forEach((x) => {
+            x.classList.toggle('sel', Number(x.dataset.n) === bots);
+            x.disabled = ensar && ![3, 5].includes(Number(x.dataset.n));
+          });
+          const sp = box.querySelector('#bSpeed');
+          sp.disabled = gmode === 'turbo';
+          if (gmode === 'turbo') sp.checked = true;
+        };
+        bindModes(box, (m) => ((gmode = m), sync()));
         box.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
           bots = Number(b.dataset.n);
-          box.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('sel', x === b));
+          sync();
         }));
+        sync();
         box.querySelector('#bGo').onclick = () => {
           const nm = box.querySelector('#bName').value.trim();
           if (nm) localStorage.setItem('siyeruno:name', nm);
           localStorage.setItem('siyeruno:bots', bots);
+          localStorage.setItem('siyeruno:mode', gmode);
           renderHello();
-          done({ bots, bonus: box.querySelector('#bBonus').checked, speed: box.querySelector('#bSpeed').checked, smartRef: box.querySelector('#bSmart').checked });
+          done({ bots, mode: gmode, bonus: box.querySelector('#bBonus').checked, speed: box.querySelector('#bSpeed').checked, smartRef: box.querySelector('#bSmart').checked });
         };
       },
       { closeLabel: 'Vazgeç' }
@@ -324,12 +403,16 @@
     let count = Math.min(6, Math.max(2, saved.length || 4));
     let bots = Number(localStorage.getItem('siyeruno:teamBots') || 0);
     const names = Array.from({ length: 6 }, (_, i) => saved[i] || `${i + 1}. Takım`);
+    const TEAM_MODES = ['klasik', 'kampus', 'zaman', 'kaos'];
+    let tmode = TEAM_MODES.includes(localStorage.getItem('siyeruno:teamMode')) ? localStorage.getItem('siyeruno:teamMode') : 'klasik';
     ask(
       `<h3>Tahtada takımlarla</h3>
        <p class="muted small" style="margin:0">Sınıfı takımlara ayır. Sırası gelen takım tahtaya gelir, kartlarını açar ve oynar. Köprülere akıllı hakem karar verir, sen istersen değiştirirsin.</p>
        <p class="muted small" style="margin:16px 0 0">Takım sayısı</p>
        <div class="seg" id="tSeg">${[2, 3, 4, 5, 6].map((n) => `<button data-n="${n}" class="${n === count ? 'sel' : ''}">${n}</button>`).join('')}</div>
        <div class="team-names" id="tNames"></div>
+       <p class="muted small" style="margin:16px 0 0">Oyun modu</p>
+       ${modeButtons(TEAM_MODES, tmode)}
        <p class="muted small" style="margin:16px 0 0">Takımlara ek olarak bot</p>
        <div class="seg" id="tBots"></div>
        <div class="settings"><label class="check"><input type="checkbox" id="tBonus" checked /> Bonus kartlar</label>
@@ -337,6 +420,7 @@
        <div class="row"><button class="btn primary" id="tGo">Oyunu başlat</button></div>`,
       (box, done) => {
         const keep = () => box.querySelectorAll('#tNames input').forEach((inp, i) => (names[i] = inp.value));
+        bindModes(box, (m) => (tmode = m));
         const draw = () => {
           box.querySelector('#tNames').innerHTML = names
             .slice(0, count)
@@ -363,7 +447,8 @@
           if (new Set(teams).size !== teams.length) return toast('Takım adları birbirinden farklı olmalı.', true);
           localStorage.setItem('siyeruno:teams', JSON.stringify(teams));
           localStorage.setItem('siyeruno:teamBots', bots);
-          done({ teams, bots, bonus: box.querySelector('#tBonus').checked, speed: false, smartRef: box.querySelector('#tSmart').checked });
+          localStorage.setItem('siyeruno:teamMode', tmode);
+          done({ teams, bots, mode: tmode, bonus: box.querySelector('#tBonus').checked, speed: false, smartRef: box.querySelector('#tSmart').checked });
         };
       },
       { closeLabel: 'Vazgeç' }
@@ -498,7 +583,7 @@
   }
   $('#createBtn').onclick = () => {
     const name = getName();
-    if (name && goOnline()) send('create', { name, teacher: $('#teacherCheck').checked });
+    if (name && goOnline()) send('create', { name, teacher: $('#teacherCheck').checked, avatar: Prof.get().avatar });
   };
   function join() {
     const name = getName();
@@ -507,7 +592,7 @@
     if (c.length !== 4) return toast('4 harfli oda kodunu yaz.', true);
     if (!goOnline()) return;
     code = c;
-    send('join', { code: c, name, token: localStorage.getItem(tokenKey(c)) });
+    send('join', { code: c, name, token: localStorage.getItem(tokenKey(c)), avatar: Prof.get().avatar });
   }
   $('#joinBtn').onclick = join;
   $('#codeInput').addEventListener('keydown', (e) => e.key === 'Enter' && join());
@@ -517,7 +602,7 @@
     if (localStorage.getItem(tokenKey(c)) && getStoredName()) {
       if (goOnline()) {
         code = c;
-        send('join', { code: c, name: getStoredName(), token: localStorage.getItem(tokenKey(c)) });
+        send('join', { code: c, name: getStoredName(), token: localStorage.getItem(tokenKey(c)), avatar: Prof.get().avatar });
       }
     } else $('#mOnline').onclick();
   }
@@ -533,7 +618,9 @@
   };
   $('#addBot').onclick = () => send('addBot');
   $('#startBtn').onclick = () => send('start');
-  const sendOpts = () => send('setOpts', { bonus: $('#optBonus').checked, speed: $('#optSpeed').checked, smartRef: $('#optSmart').checked });
+  $('#optMode').innerHTML = Object.keys(MODES).map((k) => `<option value="${k}">${esc(MODES[k].name)}</option>`).join('');
+  const sendOpts = () => send('setOpts', { bonus: $('#optBonus').checked, speed: $('#optSpeed').checked, smartRef: $('#optSmart').checked, mode: $('#optMode').value });
+  $('#optMode').onchange = sendOpts;
   $('#optSmart').onchange = sendOpts;
   $('#optBonus').onchange = sendOpts;
   $('#optSpeed').onchange = sendOpts;
@@ -557,7 +644,7 @@
           ctrl = `<select data-role="${m.id}">${roles.map((x) => `<option value="${x}" ${x === m.role ? 'selected' : ''}>${roleTr[x]}</option>`).join('')}</select>`;
         } else if (!m.bot) ctrl = `<span class="tag">${roleTr[m.role]}</span>`;
         if (host && m.id !== r.hostId) ctrl += ` <button class="btn small x" data-kick="${m.id}" aria-label="${esc(m.name)} adlı oyuncuyu çıkar">✕</button>`;
-        return `<li class="${m.connected ? '' : 'off'}"><span class="nm">${esc(m.name)}${m.id === S.me.id ? ' (sen)' : ''}${m.connected ? '' : ' · bağlı değil'}</span>${tags.join('')}${ctrl}</li>`;
+        return `<li class="${m.connected ? '' : 'off'}">${Chars.avatarHTML(m.id === S.me.id ? Prof.get().avatar : m.avatar, m.name, 'sm')}<span class="nm">${esc(m.name)}${m.id === S.me.id ? ' (sen)' : ''}${m.connected ? '' : ' · bağlı değil'}</span>${tags.join('')}${ctrl}</li>`;
       })
       .join('');
     $('#memberList').querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => send('kick', { id: b.dataset.kick })));
@@ -566,6 +653,10 @@
     $('#optBonus').checked = r.opts.bonus;
     $('#optSpeed').checked = r.opts.speed;
     $('#optSmart').checked = !!r.opts.smartRef;
+    const om = MODES[r.opts.mode] ? r.opts.mode : 'klasik';
+    $('#optMode').value = om;
+    $('#optMode').disabled = !host;
+    $('#modeDesc').textContent = MODES[om].desc + (om === 'ensar' ? ' Oyuncu sayısı tek olursa klasik kurallarla oynanır.' : '');
     $('#optSmart').disabled = !host;
     $('#optBonus').disabled = $('#optSpeed').disabled = !host;
     $('#startBtn').classList.toggle('hidden', !host);
@@ -579,9 +670,11 @@
     if (!c) return;
     if (c.kind === 'isra') return toast('İsrâ Yıldızı tek başına oynanmaz. Açık Yol\'daki kartın ikizi elindeyse “İsrâ ile şimdi oyna” düğmesi çıkar.');
     if (c.playable) {
+      const combo = await comboFor(c);
+      if (!combo) return;
       const o = await optsFor(c);
       if (!o) return;
-      return act({ type: 'play', cardId: c.id, ...o });
+      return act({ type: 'play', cardId: c.id, ...o, combo });
     }
     if (c.bridgeable) {
       const br = await bridgeDialog(c);
@@ -606,9 +699,11 @@
   $('#drawBtn').onclick = () => act({ type: 'draw' });
   $('#passBtn').onclick = () => act({ type: 'pass' });
   $('#okuBtn').onclick = () => act({ type: 'oku' });
-  $('#israBtn').onclick = () => {
+  $('#israBtn').onclick = async () => {
     const p = israPair();
-    if (p) act({ type: 'isra', israId: p.isra.id, cardId: p.dup.id });
+    if (!p) return;
+    const o = await optsFor(p.dup);
+    if (o) act({ type: 'isra', israId: p.isra.id, cardId: p.dup.id, ...o });
   };
   $('#hand').addEventListener('click', (e) => {
     const el = e.target.closest('[data-id]');
@@ -657,7 +752,7 @@
     const g = S.game;
     const myId = S.me.id;
     const mine = myPlayer();
-    $('#gameCode').textContent = S.room.teams ? 'takımlar' : S.room.local ? 'botlarla' : S.room.code;
+    $('#gameCode').textContent = (S.room.teams ? 'takımlar' : S.room.local ? 'botlarla' : S.room.code) + (g.mode && g.mode !== 'klasik' ? ' · ' + modeName(g.mode) : '');
     const cover = S.room.cover;
     $('#cover').classList.toggle('hidden', !cover);
     if (cover) $('#coverName').textContent = cover.name;
@@ -674,9 +769,12 @@
         if (p.shield) flags.push('kalkanlı');
         const canCatch = mine && p.count === 1 && !p.saidOku && g.phase !== 'over';
         const turn = g.cur === p.id && g.phase !== 'over';
-        return `<div class="opp ${turn ? 'turn' : ''}">
+        const mate = mine && p.team !== null && p.team !== undefined && p.team === mine.team;
+        const team = p.team !== null && p.team !== undefined ? `<span class="team-tag t${p.team}">${esc(TEAM_NAMES[p.team])}${mate ? ' · eşin' : ''}</span>` : '';
+        return `<div class="opp ${turn ? 'turn' : ''} ${mate ? 'mate' : ''}">
+          ${avatarOf(p.id, 'opp-av')}
           <div class="stack" aria-hidden="true">${p.count ? stack : ''}</div>
-          <div class="nm">${esc(p.name)}</div>
+          <div class="nm">${esc(p.name)}</div>${team}
           <div class="meta">${p.count} kart${p.bot && !S.room.local ? ' · bot' : ''}${turn ? ' · sırada' : ''}</div>
           <div class="flags">${flags.join(' · ')}</div>
           ${canCatch ? `<button class="btn small catch" data-catch="${p.id}">Yakala</button>` : ''}
@@ -733,7 +831,10 @@
     hand.innerHTML = g.hand
       .map((c) => cardHTML(c, `${c.playable ? 'play' : c.bridgeable ? 'bridge' : 'dim'} ${g.drawnCardId === c.id ? 'drawn' : ''}`, `data-id="${c.id}"`))
       .join('');
-    $('#handHint').textContent = myTurn && g.hand.some((c) => c.bridgeable) ? 'Uymayan renkli bir kartı, iki kartı bağlayan bir cümleyle (Siyer Köprüsü) oynayabilirsin. Bağ bulamazsan köprü penceresinde ipucu iste.' : '';
+    let hint = myTurn && g.hand.some((c) => c.bridgeable) ? 'Uymayan renkli bir kartı, iki kartı bağlayan bir cümleyle (Siyer Köprüsü) oynayabilirsin. Bağ bulamazsan köprü penceresinde ipucu iste.' : '';
+    if (myTurn && g.mode === 'zaman') hint = 'Zaman Tüneli: Açık Yol’daki olaydan sonra yaşanmış olayların kartları da oynanır. Kartların üstünde tarihleri yazıyor. ' + hint;
+    if (myTurn && g.mode === 'turbo' && g.hand.some((c) => c.playable && c.kind === 'number' && g.hand.some((d) => d !== c && d.kind === 'number' && d.value === c.value))) hint = 'Kombo yapabilirsin: aynı sayıdaki kartlarını birlikte at. ' + hint;
+    $('#handHint').textContent = hint;
 
     const draw = $('#drawBtn');
     draw.textContent = g.pending.amount && myTurn ? `Cezayı al (${g.pending.amount} kart)` : 'Kart çek';
@@ -746,6 +847,11 @@
     $('#okuBtn').textContent = okuSaid ? 'OKU! dedin' : 'OKU!';
     $('#israBtn').classList.toggle('hidden', !israPair());
     $('#myBadges').textContent = mine && mine.shield ? 'Hılm Kalkanı seni koruyor' : '';
+    $('#myAvatar').innerHTML = mine ? avatarOf(myId) + (mine.team !== null && mine.team !== undefined ? `<span class="team-tag t${mine.team}">${esc(TEAM_NAMES[mine.team])}</span>` : '') : '';
+    const ph = $('#partnerHand');
+    const partners = g.partners && g.partners.length ? g.partners : null;
+    ph.classList.toggle('hidden', !partners);
+    if (partners) ph.innerHTML = partners.map((pt) => `<div class="pt"><span class="pt-h">Eşin ${esc(pt.name)} (${pt.hand.length} kart)</span><div class="pt-cards">${pt.hand.map((c) => cardHTML(c, 'mini')).join('')}</div></div>`).join('');
 
     renderBridge();
     renderLearn();
@@ -769,15 +875,18 @@
     if (key === learnKey) return;
     learnKey = key;
     if (now() - lq.t > 20000) return; // oyuna sonradan katılana eski soruyu gösterme
+    const asker = g0().players.find((p) => p.id === lq.pid);
+    if (S.game.mode === 'kampus' && asker && asker.bot) return; // Kampüs'te botlar çok soru cevaplar, akış günlüğünde görünür
     const who = nameOf(lq.pid);
     const verdict = lq.ok ? `${esc(who)} doğru bildi.` : lq.chosen ? `${esc(who)} “${esc(lq.chosen)}” dedi, doğrusu başka.` : `${esc(who)} cevap veremedi.`;
     ban.innerHTML = `<div class="learn-h ${lq.ok ? 'ok' : 'no'}">${verdict}</div><p class="learn-q">${esc(lq.q)}</p><p class="learn-a">Doğru cevap: <b>${esc(lq.answer)}</b></p>${lq.exp ? `<p class="learn-x">${esc(lq.exp)}</p>` : ''}<div class="row"><button class="btn small" data-close>Tamam</button></div>`;
     ban.querySelector('[data-close]').onclick = () => ban.classList.add('hidden');
     ban.classList.remove('hidden');
     clearTimeout(learnTimer);
-    learnTimer = setTimeout(() => ban.classList.add('hidden'), S.room.teams ? 25000 : 15000);
+    learnTimer = setTimeout(() => ban.classList.add('hidden'), S.room.teams ? 25000 : S.game.mode === 'kampus' ? 9000 : 15000);
   }
 
+  const g0 = () => S.game;
   function renderBridge() {
     const g = S.game;
     const ban = $('#bridgeBanner');
@@ -832,7 +941,7 @@
     let key = null, html = null, bind = null;
     if (g.phase === 'quiz' && g.quiz && g.quiz.pid === myId && g.quiz.q) {
       key = 'quiz:' + g.quiz.deadline;
-      const why = g.quiz.reason === 'hira' ? 'Hira Tefekkürü. Doğru cevaplarsan 1 kart çekip tekrar oynarsın.' : 'Hilfülfudul cezası. Doğru cevaplarsan her +4 için yalnızca 1 kart çekersin.';
+      const why = g.quiz.reason === 'hira' ? 'Hira Tefekkürü. Doğru cevaplarsan 1 kart çekip tekrar oynarsın.' : g.quiz.reason === 'kampus' ? `Kampüs UNO: ${g.quiz.card ? esc(label(g.quiz.card)) + ' kartın' : 'Kartın'} masaya gitmeden önce soruyu cevapla. Doğruysa altın kazanırsın; yanlışsa kart yine gider ama bir sonraki turunu beklersin.` : 'Hilfülfudul cezası. Doğru cevaplarsan her +4 için yalnızca 1 kart çekersin.';
       html = `<p class="muted small">${why}</p><p class="question">${esc(g.quiz.q)}</p><div class="qtimer"><div id="qbar"></div></div><div class="opts">${g.quiz.options
         .map((o, i) => `<button data-i="${i}"><span class="letter">${'ABCD'[i]}</span>${esc(o)}</button>`)
         .join('')}</div>`;
@@ -847,8 +956,10 @@
       key = 'over:' + g.winner.id + ':' + g.log[g.log.length - 1]?.t + ':' + S.room.members.map((m) => m.score).join(',');
       const w = g.winner;
       const back = S.room.local ? 'Menüye dön' : 'Lobiye dön';
-      html = `<h3>${w.id === S.me.id && !S.room.teams ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı'}</h3>
-        <p class="muted">Diğerlerinin elinde kalan kartlar ${w.points} puan etti.</p>${scoresTable(w.id)}
+      const iWon = !S.room.teams && (w.id === S.me.id || (w.team && w.team.includes(S.me.id)));
+      const head = w.team ? `${esc(w.teamName)} takımı kazandı (${w.team.map((id) => esc(nameOf(id))).join(' ve ')})` : w.id === S.me.id && !S.room.teams ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı';
+      html = `<h3>${head}</h3>
+        <p class="muted">${w.team ? 'Rakip takımın' : 'Diğerlerinin'} elinde kalan kartlar ${w.points} puan etti.</p>${rewardHTML(g, iWon)}${scoresTable(w.id)}
         ${isHost() ? `<div class="row"><button class="btn primary" id="nextRound">Yeni el</button><button class="btn" id="toLobby">${back}</button></div>` : '<p class="muted">Yeni eli oda kurucusu başlatacak.</p>'}`;
       bind = (box) => {
         const nr = box.querySelector('#nextRound');
@@ -866,6 +977,105 @@
     } else if (serverModalKey) {
       closeModal();
     }
+  }
+
+  // El bitince ödül: bir kez hesaplanır, pencere yeniden çizilse de aynı sonuç gösterilir.
+  const rewardCache = {};
+  function rewardHTML(g, won) {
+    if (S.room.teams || !myPlayer()) return '';
+    if (!rewardCache[g.gid]) rewardCache[g.gid] = Prof.reward({ gid: g.gid, won, mode: g.mode, stats: g.myStats }) || { seen: true };
+    const r = rewardCache[g.gid];
+    if (r.seen) return '';
+    const lg = Prof.league();
+    return `<div class="reward">
+      <div class="rw-top"><span class="gold"><i class="coin"></i>+${r.gold} altın</span><span class="xp">+${r.xp} XP</span><span class="cup" style="--lc:${lg.color}"><i class="trophy"></i>${r.cups >= 0 ? '+' : ''}${r.cups} kupa</span></div>
+      <p class="muted small">${r.lines.map(([t, v]) => `${esc(t)} +${v}`).join(' · ')}</p>
+      ${r.levelUp ? `<p class="rw-level">Seviye atladın: ${r.levelUp}. seviye, ${esc(Prof.title(r.levelUp))}! +${r.levelGold} altın</p>` : ''}
+      ${r.badges.map((b) => `<p class="rw-badge"><i class="trophy"></i> Yeni kupa: <b>${esc(b.name)}</b> (+${b.gold} altın)</p>`).join('')}
+      <p class="muted small">Toplam: ${Prof.get().gold} altın · ${Prof.get().cups} kupa (${esc(lg.name)})</p>
+    </div>`;
+  }
+
+  let charPreview = null;
+  function openChars() {
+    renderChars();
+    show('chars');
+    $('#chars').scrollTop = 0;
+  }
+  function renderChars() {
+    const P = Prof.get();
+    const sel = charPreview || P.avatar;
+    const c = Chars.byId(sel) || Chars.LIST[0];
+    const owned = P.owned.includes(c.id);
+    const hero = c.model
+      ? `<model-viewer src="${esc(c.model)}" ${c.poster ? `poster="${esc(c.poster)}"` : ''} camera-controls auto-rotate shadow-intensity="1" exposure="1.05" interaction-prompt="none" class="mv" alt="${esc(c.name)}"></model-viewer>`
+      : Chars.avatarHTML(c.id, '', 'hero');
+    if (c.model) loadModelViewer();
+    $('#charsBody').innerHTML = `
+      <div class="char-hero">
+        <div class="ch-stage">${hero}</div>
+        <div class="ch-info">
+          <h3>${esc(c.name)}${c.legend ? ' <span class="legend-tag">Efsane</span>' : ''}${c.model ? ' <span class="legend-tag d3">3B</span>' : ''}</h3>
+          <p>${esc(c.desc)}</p>
+          <div class="row">${owned
+            ? P.avatar === c.id ? '<span class="tag">Seçili karakterin</span>' : `<button class="btn primary" data-pick="${c.id}">Bu karakteri seç</button>`
+            : `<button class="btn primary" data-buy="${c.id}" ${P.gold < c.price ? 'disabled' : ''}><i class="coin"></i> ${c.price} altına al</button>${P.gold < c.price ? `<span class="muted small">${c.price - P.gold} altın daha lazım.</span>` : ''}`}</div>
+        </div>
+        <div class="ch-wallet"><span class="gold"><i class="coin"></i>${P.gold}</span><small>altının var</small></div>
+      </div>
+      <div class="char-grid">${Chars.LIST.map((x) => {
+        const own = P.owned.includes(x.id);
+        return `<button class="char-card ${x.id === sel ? 'sel' : ''} ${own ? 'own' : 'locked'}" data-c="${x.id}">${Chars.avatarHTML(x.id, '', 'md')}<b>${esc(x.name)}</b><small>${P.avatar === x.id ? 'Seçili' : own ? 'Senin' : `<i class="coin"></i>${x.price}`}</small></button>`;
+      }).join('')}</div>
+      <p class="muted small">Altın nasıl kazanılır? Her elde 10, her doğru cevapta 5, her geçerli köprüde 8, kazandığın elde 40 altın. Seviye atlayınca ve kupa kazanınca da altın gelir.</p>`;
+    $('#charsBody').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => ((charPreview = b.dataset.c), renderChars())));
+    const pick = $('#charsBody').querySelector('[data-pick]');
+    if (pick) pick.onclick = () => (Prof.select(pick.dataset.pick), (charPreview = null), renderChars(), toast('Karakterin değişti.'));
+    const buy = $('#charsBody').querySelector('[data-buy]');
+    if (buy) buy.onclick = async () => {
+      const ch = Chars.byId(buy.dataset.buy);
+      if (!(await confirmBox(`${ch.name} alınsın mı?`, `${ch.price} altın harcanacak. Kalan: ${Prof.get().gold - ch.price} altın.`, 'Satın al'))) return;
+      const r = Prof.buy(ch.id, ch.price);
+      if (!r.ok) return toast(r.msg, true);
+      charPreview = null;
+      renderChars();
+      toast(`${ch.name} artık senin!` + (r.badges && r.badges.length ? ` Yeni kupa: ${r.badges.map((b) => b.name).join(', ')}.` : ''));
+    };
+  }
+  // 3B karakterler için model-viewer yalnızca gerektiğinde yüklenir.
+  let mvLoading = false;
+  function loadModelViewer() {
+    if (mvLoading || customElements.get('model-viewer')) return;
+    mvLoading = true;
+    const sc = document.createElement('script');
+    sc.type = 'module';
+    sc.src = 'vendor/model-viewer.min.js';
+    document.head.appendChild(sc);
+  }
+
+  function openCups() {
+    const P = Prof.get();
+    const L = Prof.level();
+    const lg = Prof.league();
+    const st = P.stats;
+    $('#cupsBody').innerHTML = `
+      <div class="cup-head">
+        ${Chars.avatarHTML(P.avatar, '', 'hero')}
+        <div>
+          <h3>${esc(getStoredName() || 'Oyuncu')}</h3>
+          <p><b>Seviye ${L.level}</b> · ${esc(Prof.title(L.level))}</p>
+          <span class="xpbar wide"><i style="width:${Math.round((L.into / L.need) * 100)}%"></i></span>
+          <p class="muted small">Sonraki seviyeye ${L.need - L.into} XP</p>
+        </div>
+      </div>
+      <div class="league" style="--lc:${lg.color}"><i class="trophy big"></i><div><b>${P.cups} kupa · ${esc(lg.name)}</b><small>${lg.next ? `${esc(lg.next.name)} için ${lg.next.at - P.cups} kupa daha. Kazandığın her el +30, kaybettiğin her el -10 kupa.` : 'En yüksek ligdesin!'}</small></div></div>
+      <div class="leagues">${Prof.LEAGUES.map(([at, name, color]) => `<span class="lg ${P.cups >= at ? 'on' : ''}" style="--lc:${color}"><i class="trophy"></i>${esc(name)}<small>${at}</small></span>`).join('')}</div>
+      <h3>Kupalar <span class="muted small">(${Object.keys(P.badges).length}/${Prof.BADGES.length})</span></h3>
+      <div class="badges">${Prof.BADGES.map((b) => `<div class="badge ${P.badges[b.id] ? 'on' : ''}"><i class="trophy"></i><b>${esc(b.name)}</b><small>${esc(b.desc)}</small><span class="gold"><i class="coin"></i>${b.gold}</span></div>`).join('')}</div>
+      <h3>İstatistikler</h3>
+      <p class="muted">${st.games} el oynadın, ${st.wins} el kazandın. ${st.correct} soruyu doğru bildin, ${st.bridges} köprün geçerli sayıldı, ${st.combos} kombo yaptın.</p>`;
+    show('cups');
+    $('#cups').scrollTop = 0;
   }
 
   setInterval(() => {

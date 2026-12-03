@@ -12,6 +12,7 @@ const mods = {
   './cards': read('cards.js'),
   './questions.json': 'module.exports = ' + read('questions.json').trim() + ';',
   './referee': read('referee.js'),
+  './quizgen': read('quizgen.js'),
   './game': read('game.js'),
 };
 let out = '/* Otomatik üretildi: scripts/build-web.js. Elle düzenlemeyin. */\n(function () {\n  var defs = {};\n';
