@@ -62,6 +62,7 @@ const setup = (mode, n = 3) => {
   g.pending = { amount: 0, kind: null, plus4Count: 0 };
   g.drawnCardId = null;
   g.phase = 'play';
+  g.dir = 1; // başlangıç kartı yönü çevirmiş olabilir
   return g;
 };
 const num = (g, color, value) => {

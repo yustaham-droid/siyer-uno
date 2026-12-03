@@ -7,6 +7,10 @@
     stats: { games: 0, wins: 0, correct: 0, bridges: 0, combos: 0, modeWins: {}, practice: 0, perfect: 0, fixed: 0 },
     seen: [], // masada gördüğün olay kartları
     missed: [], // yanlış cevapladığın sorular: tekrar için saklanır
+    quests: {}, // karakter görevleri: { id: { step, prog } }
+    daily: null, // günlük görevler: { day, list: [{ id, prog, done }] }
+    road: [], // kupa yolunda alınan ödüller (kupa eşiği)
+    best: 0, // ulaşılan en yüksek kupa
   });
   let P;
   try {
@@ -14,6 +18,9 @@
     P.stats = { ...fresh().stats, ...P.stats };
     if (!Array.isArray(P.seen)) P.seen = [];
     if (!Array.isArray(P.missed)) P.missed = [];
+    if (!P.quests || typeof P.quests !== 'object') P.quests = {};
+    if (!Array.isArray(P.road)) P.road = [];
+    P.best = Math.max(P.best || 0, P.cups || 0);
   } catch (e) {
     P = fresh();
   }
@@ -95,6 +102,7 @@
     P.gold += gold;
     P.xp += xp;
     P.cups += cups;
+    P.best = Math.max(P.best, P.cups);
     P.stats.games++;
     P.stats.correct += s.correct;
     P.stats.bridges += s.bridgeOk;
@@ -114,12 +122,110 @@
     return { gold: gold + levelGold + badges.reduce((a, b) => a + b.gold, 0), xp, cups, lines, levelUp: after > before ? after : 0, levelGold, badges };
   }
 
+  // ---------- görevler ----------
+  const DAILY_POOL = [
+    { id: 'd-win', text: '1 el kazan', goal: { t: 'win' }, n: 1, gold: 30 },
+    { id: 'd-games', text: '2 el oyna', goal: { t: 'games' }, n: 2, gold: 20 },
+    { id: 'd-correct', text: '5 soruyu doğru bil', goal: { t: 'correct' }, n: 5, gold: 25 },
+    { id: 'd-bridge', text: '1 geçerli Siyer Köprüsü kur', goal: { t: 'bridge' }, n: 1, gold: 30 },
+    { id: 'd-practice', text: 'Soru çalışmada 1 tur bitir', goal: { t: 'practice' }, n: 1, gold: 25 },
+    { id: 'd-special', text: '3 özel kart oyna', goal: { t: 'special' }, n: 3, gold: 20 },
+    { id: 'd-combo', text: 'Klasik Turbo’da 2 kombo yap', goal: { t: 'combo' }, n: 2, gold: 25 },
+    { id: 'd-see', text: 'Masada toplam 10 olay kartı gör', goal: { t: 'seenGame' }, n: 10, gold: 25 },
+  ];
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  function ensureDaily() {
+    const day = today();
+    if (P.daily && P.daily.day === day) return P.daily;
+    // Güne göre her cihazda aynı üç görev.
+    let h = 0;
+    for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const idx = [];
+    while (idx.length < 3) {
+      h = (Math.imul(h, 1103515245) + 12345) >>> 0; // imul: büyük çarpımda hassasiyet kaybı döngüyü kilitliyordu
+      const i = h % DAILY_POOL.length;
+      if (!idx.includes(i)) idx.push(i);
+    }
+    P.daily = { day, list: idx.map((i) => ({ id: DAILY_POOL[i].id, prog: 0, done: false })) };
+    save();
+    return P.daily;
+  }
+  function amount(g, d) {
+    if (g.mode && d.mode !== g.mode) return 0;
+    switch (g.t) {
+      case 'play': return (d.plays && d.plays[g.kind]) || 0;
+      case 'see': return (d.events || []).some((e) => g.names.includes(e)) ? 1 : 0;
+      case 'seenGame': return (d.events || []).length;
+      default: return d[g.t] || 0; // games, win, correct, bridge, combo, practice, perfect, fixed, special
+    }
+  }
+  /** Bir el ya da soru çalışma turu bitince görevleri ilerletir. Tamamlananları döndürür. */
+  function progress(d) {
+    const done = [];
+    for (const q of ensureDaily().list) {
+      const def = DAILY_POOL.find((x) => x.id === q.id);
+      if (q.done || !def) continue;
+      q.prog = Math.min(def.n, q.prog + amount(def.goal, d));
+      if (q.prog >= def.n) {
+        q.done = true;
+        P.gold += def.gold;
+        done.push({ kind: 'daily', text: def.text, gold: def.gold });
+      }
+    }
+    const c = window.SiyerChars && window.SiyerChars.byId(P.avatar);
+    if (c && c.quests && P.owned.includes(c.id)) {
+      const st = P.quests[c.id] || (P.quests[c.id] = { step: 0, prog: 0 });
+      let dd = d;
+      while (st.step < c.quests.length) {
+        const q = c.quests[st.step];
+        st.prog = q.goal.t === 'seenTotal' ? Math.min(q.n, P.seen.length) : Math.min(q.n, st.prog + amount(q.goal, dd));
+        if (st.prog < q.n) break;
+        P.gold += q.gold;
+        st.step++;
+        st.prog = 0;
+        done.push({ kind: 'char', char: c.name, text: q.text, gold: q.gold, chapter: c.story[st.step] ? c.story[st.step].t : null, last: st.step === c.quests.length });
+        dd = {}; // aynı el bir sonraki görevi de doldurmasın
+      }
+    }
+    return done;
+  }
+  const questState = (id) => P.quests[id] || { step: 0, prog: 0 };
+  const dailyList = () => ensureDaily().list.map((q) => ({ ...DAILY_POOL.find((x) => x.id === q.id), prog: q.prog, done: q.done }));
+
+  // ---------- kupa yolu ----------
+  const ROAD = [
+    { at: 25, gold: 40 }, { at: 50, gold: 60 }, { at: 100, gold: 100 },
+    { at: 150, gold: 150, league: 'Gümüş Kupa' }, { at: 200, char: 'kedi', gold: 150 },
+    { at: 300, gold: 200 }, { at: 400, gold: 250, league: 'Altın Kupa' }, { at: 500, char: 'ceylan', gold: 250 },
+    { at: 650, gold: 300 }, { at: 800, gold: 400, league: 'Elmas Kupa' }, { at: 1000, char: 'at', gold: 400 },
+    { at: 1200, gold: 500 }, { at: 1500, char: 'altin-deve', gold: 800, league: 'Siyer Şampiyonu' },
+  ];
+  // Karakter ödülü zaten alınmışsa yerine altın verilir.
+  function claimRoad(at) {
+    const r = ROAD.find((x) => x.at === at);
+    if (!r || P.best < r.at || P.road.includes(at)) return null;
+    P.road.push(at);
+    const got = { gold: 0, char: null };
+    if (r.char && !P.owned.includes(r.char)) {
+      P.owned.push(r.char);
+      got.char = r.char;
+    } else got.gold = r.gold;
+    P.gold += got.gold;
+    got.badges = checkBadges();
+    save();
+    return got;
+  }
+  const roadReady = () => ROAD.filter((r) => P.best >= r.at && !P.road.includes(r.at)).length;
+
   // ---------- öğrenme ----------
   const MISSED_MAX = 80;
   function addMissed(q) {
     if (!q || !q.q) return;
     P.missed = P.missed.filter((m) => m.q !== q.q);
-    P.missed.push({ q: q.q, a: q.a, wrong: q.wrong.slice(0, 3), exp: q.exp || '' });
+    P.missed.push({ q: q.q, a: q.a, wrong: q.wrong.slice(0, 3), exp: q.exp || '', src: q.src || '' });
     if (P.missed.length > MISSED_MAX) P.missed = P.missed.slice(-MISSED_MAX);
   }
   function fixMissed(text) {
@@ -128,10 +234,10 @@
     return P.missed.length < n;
   }
   // Oyundaki soruyu {q, a, wrong} biçimine çevir (şıklar karışık gelir).
-  const fromQuiz = (z) => ({ q: z.q, a: z.options[z.answer], wrong: z.options.filter((_, i) => i !== z.answer), exp: z.exp });
+  const fromQuiz = (z) => ({ q: z.q, a: z.options[z.answer], wrong: z.options.filter((_, i) => i !== z.answer), exp: z.exp, src: z.src || '' });
 
   /** El bitince: görülen olay kartları ve yanlış/doğru cevaplanan sorular profile işlenir. */
-  function noteGame(gid, journal, myId) {
+  function noteGame(gid, journal, myId, extra = {}) {
     if (!journal || !gid) return null;
     const key = 'L' + gid;
     if (P.rewarded.includes(key)) return null;
@@ -145,9 +251,21 @@
       else addMissed(fromQuiz(z));
     }
     P.stats.fixed += fixed;
+    const st = (journal.stats && journal.stats[myId]) || {};
+    const plays = {};
+    let special = 0;
+    for (const p of journal.played || []) {
+      if (p.pid !== myId) continue;
+      plays[p.kind] = (plays[p.kind] || 0) + 1;
+      if (p.kind !== 'number') special++;
+    }
+    const quests = progress({
+      games: 1, win: extra.won ? 1 : 0, mode: extra.mode, correct: st.correct || 0, bridge: st.bridgeOk || 0,
+      combo: st.combo || 0, plays, special, events: journal.events, fixed,
+    });
     const badges = checkBadges();
     save();
-    return { fresh, fixed, badges };
+    return { fresh, fixed, badges, quests };
   }
 
   /** Soru çalışma turu bitince. results: [{q, ok, fromMissed}] */
@@ -171,9 +289,10 @@
     const after = level().level;
     const levelGold = after > before ? 50 * (after - before) : 0;
     P.gold += levelGold;
+    const quests = progress({ practice: 1, correct, perfect: perfect ? 1 : 0, fixed });
     const badges = checkBadges();
     save();
-    return { correct, total: results.length, gold: gold + levelGold + badges.reduce((a, b) => a + b.gold, 0), xp, fixed, perfect, levelUp: after > before ? after : 0, badges };
+    return { quests, correct, total: results.length, gold: gold + levelGold + badges.reduce((a, b) => a + b.gold, 0), xp, fixed, perfect, levelUp: after > before ? after : 0, badges };
   }
 
   function buy(id, price) {
@@ -196,5 +315,6 @@
   window.SiyerProfile = {
     get: () => P,
     level, title, league, LEAGUES, BADGES, reward, buy, select, noteGame, practiceDone, addMissed,
+    questState, dailyList, ROAD, claimRoad, roadReady,
   };
 })();

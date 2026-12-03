@@ -61,12 +61,14 @@ window.RULES_HTML = `
   <tr><td>0 ve 7 Kaosu</td><td>0 atılınca herkes elini oyun yönündeki yanındakine verir. 7 atan, seçtiği oyuncuyla elini takas eder.</td></tr>
   <tr><td>Zaman Tüneli</td><td>Rengi ya da sayısı tutmasa da, Açık Yol’daki olaydan sonra yaşanmış bir olayın kartını oynayabilirsin. Kartların üstünde tarihleri yazar. Geçmişe dönemezsin.</td></tr>
   <tr><td>Ensar ve Muhacir</td><td>4 ya da 6 kişiyle oynanır. Karşılıklı oturanlar takım olur ve eşinin kartlarını görür. Takımdan biri elini bitirince takım kazanır.</td></tr>
-  <tr><td>Kampüs UNO</td><td>Sayı kartı atan önce bir soruyu cevaplar. Doğruysa kart geçer ve altın kazanır; yanlışsa kart yine geçer ama bir sonraki turunu bekler. Sorular 189 soruluk bankadan ve kartlardan üretilen yüzlerce sorudan gelir.</td></tr>
+  <tr><td>Kampüs UNO</td><td>Sayı kartı atan önce bir soruyu cevaplar. Doğruysa kart geçer ve altın kazanır; yanlışsa kart yine geçer ama bir sonraki turunu bekler. Sorular 309 soruluk bankadan ve kartlardan üretilen yüzlerce sorudan gelir.</td></tr>
 </table>
 
 <h3>Altın, seviye ve kupalar</h3>
 <p>Her elden sonra altın ve XP kazanırsın: ele katılmak 10, her doğru cevap 5, her geçerli köprü 8, her kombo 3, eli kazanmak 40 altın. XP biriktikçe seviye atlarsın (Çırak, Talebe, Kervancı, Kâtip, Âlim, Siyer Üstadı); her yeni seviye 50 altın getirir.</p>
 <p>Kazandığın her el 30 kupa, kaybettiğin her el 10 kupa demektir. Kupalar seni Bronz’dan Gümüş, Altın, Elmas ve Siyer Şampiyonu ligine taşır. Kupa dolabında ilk zafer, 50 doğru cevap, köprü mimarı gibi kupalar vardır; her biri bir kez kazanılır ve altın verir. Bunlar bu cihazda saklanır.</p>
+<p><b>Kupa Yolu:</b> Ana menüde sağ üstteki Kupa Yolu’nda 25, 50, 100… diye giden duraklar var. En yüksek kupa sayın bir durağa ulaşınca ödülünü “Al” düğmesiyle alırsın: altın, yeni lig ya da yeni bir karakter (200’de kedi, 500’de ceylan, 1000’de at, 1500’de Altın Deve). Karakter zaten sendeyse yerine altın verilir. Kupa kaybetsen de aldığın ödüller gitmez.</p>
+<p><b>Görevler:</b> Her gün üç yeni günlük görev gelir (ör. 3 özel kart oyna, 5 soruyu doğru bil). Görev bitince altını kendiliğinden gelir.</p>
 
 <h3>Siyer’i öğren</h3>
 <p>Ana menüdeki <b>Siyer’i öğren</b> bölümünde üç şey var:</p>
@@ -79,4 +81,7 @@ window.RULES_HTML = `
 
 <h3>Karakterler</h3>
 <p>Masada adının yanında seçtiğin karakter görünür. Deve, güvercin ve kuzu baştan senindir; kedi, ceylan, şahin, at, baykuş ve efsanevi Altın Deve altınla alınır. Karakterler menüsünde her karakteri 3B olarak çevirip inceleyebilirsin.</p>
+<p>Her karakterin bir amacı ve üç bölümlük bir hikâyesi vardır; hikâyeyi karakter kendi ağzından anlatır (ör. Kervan Devesi, Hicret’te Peygamberimizi taşıyan Kasvâ’nın arkadaşıdır). “Dinle” düğmesi bölümü sesli okur. Her karakterin üç görevi vardır: seçili karakterinle oynadıkça görev ilerler, bitince altın kazanır ve hikâyenin yeni bölümünü açarsın.</p>
+<h3>Sorular nereden geliyor?</h3>
+<p>Sorular yayımlanmış soru bankalarından kopyalanmadı; MEB <i>Peygamberimizin Hayatı</i> ders kitabı ve TDV İslâm Ansiklopedisi maddeleri esas alınarak özgün olarak yazıldı. Her sorunun açıklamasının altında kaynağı yazar (ör. “Ders kitabı, s. 23” ya da “TDV İslâm Ansiklopedisi, “Hicret” md.”). Zayıf rivayetlere dayanan bilgiler soru yapılmadı; hikâyelerde geçenler “rivayete göre” diye belirtildi.</p>
 `;

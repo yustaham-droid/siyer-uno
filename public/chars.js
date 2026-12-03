@@ -133,6 +133,130 @@
     { id: 'baykus', name: 'Bilge Baykuş', price: 900, desc: 'Kampüsün en çalışkan öğrencisi. Kepini hiç çıkarmaz.', draw: DRAW.baykus },
     { id: 'altin-deve', name: 'Altın Deve', price: 1500, legend: true, desc: 'Efsanevi kervanın taçlı lideri. Yalnızca en çok altın biriktirenler alabilir.', draw: () => DRAW.deve(['#fff1b0', '#e8b53a', '#a8741a'], ['#3b2a6e', '#120c2a'], true) },
   ];
+  // Her karakterin bir amacı, üç bölümlük hikâyesi ve üç görevi var.
+  // İlk bölüm karakteri alınca açılır; her görev bir sonraki bölümü açar. Görevler karakter seçiliyken ilerler.
+  // Görev hedefleri (goal.t): games, win (isteğe bağlı mode), correct, bridge, combo, practice, perfect, fixed,
+  // play (kind: oynanan kart türü), see (names: masada görülecek olaylardan biri), seenTotal (toplam görülen olay).
+  const STORY = {
+    deve: {
+      role: 'Kervan yollarının hikâyesini anlatır. En yakın arkadaşı Kasvâ’dır.',
+      story: [
+        { t: 'Kervan yolunda', x: 'Ben Mekke kervanlarında yük taşıyan bir deveyim. Dedem, Peygamberimiz 12 yaşındayken amcası Ebû Tâlib’in kervanıyla Şam’a gittiğini anlatırdı. Busrâ’da Rahip Bahîrâ bu çocukta peygamberlik işaretleri gördüğünü söylemiş, Ebû Tâlib’e onu iyi korumasını öğütlemiş.' },
+        { t: 'Güvenilir tüccar', x: 'Yıllar sonra Hz. Hatice’nin kervanı Şam’a yola çıktı. Kervanı Peygamberimiz yönetiyordu, yanında Hz. Hatice’nin yardımcısı Meysere vardı. Alışverişte yalan söylemedi, malın kusurunu saklamadı. Mekkeliler ona zaten El-Emin, yani güvenilir diyorlardı.' },
+        { t: 'Arkadaşım Kasvâ', x: 'En yakın arkadaşım Kasvâ, Hicret’te Peygamberimizi taşıyan devedir. Hz. Ebû Bekir hicret için iki deve hazırlamıştı; Peygamberimiz birini parasını ödeyerek aldı. Medine’de herkes “Bize buyurun!” diye çağırınca “Bırakın onu, o emrolunmuştur” buyurdu. Kasvâ’nın çöktüğü yere Mescid-i Nebevî yapıldı.' },
+      ],
+      quests: [
+        { text: 'Şam Yolculuğu kartını masada gör.', goal: { t: 'see', names: ['Şam Yolculuğu'] }, n: 1, gold: 60 },
+        { text: 'Kervan Takası kartını 2 kez oyna.', goal: { t: 'play', kind: 'kervan' }, n: 2, gold: 80 },
+        { text: '3 el kazan.', goal: { t: 'win' }, n: 3, gold: 150 },
+      ],
+    },
+    guvercin: {
+      role: 'Hicret’in ve dostluğun hikâyesini anlatır.',
+      story: [
+        { t: 'Mağaranın ağzında', x: 'Atalarım Sevr Dağı’nda yaşardı. Rivayete göre Peygamberimiz ile Hz. Ebû Bekir Sevr Mağarası’na sığındığında mağaranın ağzına bir güvercin yuva yapmış, bir örümcek de ağ örmüş. Peşlerindeki Mekkeliler bunu görünce içeride kimse olmadığını düşünüp dönmüşler.' },
+        { t: 'Üzülme, Allah bizimle', x: 'Mekkeliler mağaranın ağzına kadar gelince Hz. Ebû Bekir çok endişelendi. Peygamberimiz ona “Üzülme, Allah bizimle beraberdir” dedi. Bu an Kur’an’da, Tevbe Sûresi’nde anlatılır. Üç gün mağarada kaldıktan sonra Medine yoluna çıktılar.' },
+        { t: 'Sadık dost', x: 'Hz. Ebû Bekir bu yolculukta bir an bile arkadaşını yalnız bırakmadı; bu yüzden ona “mağara arkadaşı” denir. Kâbe’nin çevresindeki Harem bölgesinde güvercinler ürkütülmez. Ben de güvenin ve sadakatin kuşuyum: dostunu zor günde bırakma!' },
+      ],
+      quests: [
+        { text: '1 Siyer Köprüsü kur ve geçerli sayılsın.', goal: { t: 'bridge' }, n: 1, gold: 60 },
+        { text: 'Akabe biatlarından birini masada gör.', goal: { t: 'see', names: ['Akabe Biatları', 'Birinci Akabe Biatı', 'İkinci Akabe Biatı'] }, n: 1, gold: 80 },
+        { text: '15 soruyu doğru bil (oyunda ya da soru çalışmada).', goal: { t: 'correct' }, n: 15, gold: 150 },
+      ],
+    },
+    kuzu: {
+      role: 'Sabrı ve sorumluluğu anlatır.',
+      story: [
+        { t: 'Halime’nin sürüsü', x: 'Benim soyum Sa‘doğulları yurdunun otlaklarından gelir. Halime, Peygamberimizi süt oğlu olarak çöle götürdüğünde o yıl kıtlık vardı. Halime’nin anlattığına göre bu bebek yanlarına geldikten sonra sürülerinin sütü bereketlendi.' },
+        { t: 'Genç çoban', x: 'Peygamberimiz gençliğinde Mekkelilerin koyunlarını ücret karşılığında otlattı. Sonra “Allah’ın gönderdiği her peygamber koyun gütmüştür” buyurdu. Çobanlık sabrı, dikkati ve zayıfı korumayı öğretir.' },
+        { t: 'Hepimiz çobanız', x: 'Peygamberimiz “Hepiniz çobansınız ve hepiniz sorumluluğunuz altındakilerden sorumlusunuz” buyurdu. Herkes bir şeyi korur: kardeşini, arkadaşını, sınıfını. Kuzu küçüktür ama sürüdeki her kuzu sayılır!' },
+      ],
+      quests: [
+        { text: '2 el oyna.', goal: { t: 'games' }, n: 2, gold: 50 },
+        { text: 'Halime ya da Süt Kardeşleri kartını masada gör.', goal: { t: 'see', names: ['Halime', 'Süt Kardeşleri'] }, n: 1, gold: 70 },
+        { text: 'Kampüs UNO’da 1 el kazan.', goal: { t: 'win', mode: 'kampus' }, n: 1, gold: 150 },
+      ],
+    },
+    kedi: {
+      role: 'Hayvanlara ve insanlara merhameti anlatır.',
+      story: [
+        { t: 'Kediciğin babası', x: 'Miyav! Benim büyük büyük ninem bir sahabinin kucağında gezerdi. Sahabeden Ebû Hüreyre kedileri çok severdi; yanında küçük bir kedi taşırdı. Bu yüzden ona “kediciğin babası” anlamına gelen Ebû Hüreyre adı verildi. Asıl adını bilen az, lakabını bilmeyen yoktur!' },
+        { t: 'Bir kova su', x: 'Peygamberimiz, susuzluktan dili dışarı çıkmış bir köpeğe kuyudan su çıkarıp içiren bir adamın bu iyiliği yüzünden bağışlandığını anlattı. Merhamet eden merhamet bulur; hayvanlara iyilik de ibadettir.' },
+        { t: 'Hılm: yumuşak kalp', x: 'Peygamberimiz öfkelendiğinde bile yumuşak davranırdı; buna hılm denir. Tâif’te taşlandığında bile beddua etmedi, onların soyundan iman edecekler çıkmasını diledi. Ben de patilerimi hep yumuşak tutarım!' },
+      ],
+      quests: [
+        { text: 'Hılm Kalkanı kartını oyna.', goal: { t: 'play', kind: 'hilm' }, n: 1, gold: 60 },
+        { text: 'Tâif Yolculuğu ya da Addas kartını masada gör.', goal: { t: 'see', names: ['Tâif Yolculuğu', 'Addas'] }, n: 1, gold: 80 },
+        { text: '5 geçerli Siyer Köprüsü kur.', goal: { t: 'bridge' }, n: 5, gold: 150 },
+      ],
+    },
+    ceylan: {
+      role: 'Adaletin ve güvenli toprakların hikâyesini anlatır.',
+      story: [
+        { t: 'Güvenli topraklar', x: 'Ben Mekke çevresindeki Harem bölgesinde yaşarım. Hz. İbrâhim’den beri burada avlanmak ve ağaç kesmek yasaktır. Fil Vakası’nda Ebrehe’nin ordusu Kâbe’yi yıkmak için geldi ama Allah Kâbe’yi korudu.' },
+        { t: 'Erdemliler Birliği', x: 'Bir gün Mekke’ye mal satan Yemenli bir tüccarın parası ödenmedi. Gençler toplanıp kim olursa olsun haksızlığa uğrayanı koruyacaklarına söz verdiler: Hılfü’l-Fudûl. Peygamberimiz de oradaydı ve yıllar sonra “Böyle bir çağrı gelse yine katılırım” buyurdu.' },
+        { t: 'Hızlı ama dikkatli', x: 'Ceylan hızlıdır ama koşarken yolu iyi seçer. Kâbe’nin onarımında Hacerü’l-Esved’i kimin yerine koyacağı tartışılınca Peygamberimiz acele etmeden herkesi memnun eden bir çözüm buldu: Taşı bir örtüye koydu, her kabile bir ucundan tuttu.' },
+      ],
+      quests: [
+        { text: 'Klasik Turbo’da 1 el oyna.', goal: { t: 'games', mode: 'turbo' }, n: 1, gold: 60 },
+        { text: '3 kombo yap.', goal: { t: 'combo' }, n: 3, gold: 80 },
+        { text: 'Klasik Turbo’da 2 el kazan.', goal: { t: 'win', mode: 'turbo' }, n: 2, gold: 150 },
+      ],
+    },
+    sahin: {
+      role: 'Zor günlerde sabrı anlatır.',
+      story: [
+        { t: 'Hira’nın üstünde', x: 'Ben Mekke dağlarının üstünde süzülürüm. Peygamberimizin Hira Mağarası’na çıkıp tefekkür ettiğini, yani derin derin düşündüğünü gördüm. 610 yılında orada ilk vahiy geldi; ilk emir “Oku!” oldu.' },
+        { t: 'Tâif yolu', x: '620 yılında Peygamberimiz Zeyd b. Hârise ile Tâif’e gitti. Oradakiler onu dinlemedi, taşladı. Bir bahçede dinlenirken Ninovalı Addas ona üzüm ikram etti ve iman etti. Peygamberimiz Tâiflilere beddua etmedi.' },
+        { t: 'Zorlukla beraber kolaylık', x: 'Hüzün Yılı’ndan sonra Allah, Peygamberimize İsrâ ve Mi‘rac ile teselli verdi. Ardından Akabe’de Medineliler biat etti, Hicret’in yolu açıldı. Kur’an’ın dediği gibi: Zorlukla beraber bir kolaylık vardır.' },
+      ],
+      quests: [
+        { text: 'Hira ya da ilk vahiy kartlarından birini masada gör.', goal: { t: 'see', names: ['Hira Mağarası', 'İlk Vahiy', 'Oku Emri', 'Alak İlk Ayetler'] }, n: 1, gold: 60 },
+        { text: '0 ve 7 Kaosu’nda 1 el kazan.', goal: { t: 'win', mode: 'kaos' }, n: 1, gold: 100 },
+        { text: 'Yanlış yaptığın 5 soruyu tekrar edip doğru bil.', goal: { t: 'fixed' }, n: 5, gold: 150 },
+      ],
+    },
+    at: {
+      role: 'Sözünde durmayı anlatır.',
+      story: [
+        { t: 'Sürâka’nın atı', x: 'Şimdi sana dedemin dedesinin başından geçeni anlatayım. Hicret sırasında Mekkeliler Peygamberimizi yakalayana büyük ödül vaat etti. Sürâka b. Mâlik o ata atlayıp peşlerine düştü. Ama yaklaşınca atın ayakları kuma saplandı; bu birkaç kez tekrarlandı.' },
+        { t: 'Bir söz', x: 'Sürâka bu yolculuğun korunduğunu anladı. Aman diledi ve peşlerine düşenleri geri çevireceğine söz verdi. Rivayete göre Peygamberimiz ona bir gün İran hükümdarının bileziklerini takacağını müjdeledi; bu, yıllar sonra Hz. Ömer döneminde gerçekleşti.' },
+        { t: 'Sözünde durmak', x: 'Sürâka sözünü tuttu; karşılaştığı kimseye yolu söylemedi. Hızlı koşmak güzeldir ama sözünde durmak daha güzeldir. Peygamberimizin de en bilinen özelliği verdiği söze sadakatiydi.' },
+      ],
+      quests: [
+        { text: '3 el oyna.', goal: { t: 'games' }, n: 3, gold: 60 },
+        { text: 'İkinci Akabe Biatı kartını masada gör.', goal: { t: 'see', names: ['İkinci Akabe Biatı'] }, n: 1, gold: 80 },
+        { text: '5 el kazan.', goal: { t: 'win' }, n: 5, gold: 200 },
+      ],
+    },
+    baykus: {
+      role: 'Okumanın ve öğrenmenin önemini anlatır.',
+      story: [
+        { t: 'İlk emir: Oku!', x: 'Ben baykuşum, gece uyumam, hep okurum. En sevdiğim bilgiyi sana söyleyeyim: İlk inen ayetler Alak Sûresi’nin ilk beş ayetidir ve ilk emir “Oku!”dur. Bu ayetlerde kalemle öğretmekten söz edilir. Yani İslam’ın ilk sözü okumaya ve öğrenmeye çağırır.' },
+        { t: 'Erkam’ın evi', x: 'Davet zorlaşınca Müslümanlar Safâ tepesi yakınındaki Erkam’ın evinde toplandı. Peygamberimiz orada ayetleri okuyup açıkladı. Bu ev İslam’ın ilk eğitim yeri sayılır.' },
+        { t: 'İlk öğretmen', x: 'Birinci Akabe Biatı’ndan sonra Peygamberimiz Mus‘ab b. Umeyr’i Medine’ye gönderdi. Mus‘ab orada Kur’an öğretti, birçok kişinin iman etmesine vesile oldu. Öğrenmek ve öğretmek peygamber yoludur.' },
+      ],
+      quests: [
+        { text: 'Soru çalışmada 1 tur bitir.', goal: { t: 'practice' }, n: 1, gold: 60 },
+        { text: 'Erkam’ın Evi kartını oyna.', goal: { t: 'play', kind: 'erkam' }, n: 1, gold: 80 },
+        { text: 'Soru çalışmada 10 sorunun 10’unu bil.', goal: { t: 'perfect' }, n: 1, gold: 200 },
+      ],
+    },
+    'altin-deve': {
+      role: 'Efsanevi kervanbaşı: bütün yolculuğu bir arada anlatır.',
+      story: [
+        { t: 'Kervanbaşı', x: 'Ben bütün kervanların başıyım. Fil Vakası’ndan Hicret’e kadar her yolculuğu bilirim: Şam yolu, Tâif yolu ve Habeşistan’a giden ilk muhacirler. Hepsinin ortak noktası sabır ve güvendir.' },
+        { t: 'Habeşistan', x: 'Mekke’de baskılar artınca bazı Müslümanlar Habeşistan’a hicret etti. Adil hükümdar Necâşî onları korudu. Cafer b. Ebû Tâlib, Necâşî’nin huzurunda İslam’ı ve Hz. Meryem’le ilgili ayetleri güzelce anlattı.' },
+        { t: 'Medine’ye', x: '622’de Hicret gerçekleşti. Medineliler günlerce yollara çıkıp bekledi. Peygamberimiz önce Kubâ’ya, sonra Medine’ye ulaştı. Hicret daha sonra İslam takviminin başlangıcı kabul edildi.' },
+      ],
+      quests: [
+        { text: 'Zaman Tüneli’nde 2 el kazan.', goal: { t: 'win', mode: 'zaman' }, n: 2, gold: 150 },
+        { text: 'Ensar ve Muhacir modunda 1 el oyna.', goal: { t: 'games', mode: 'ensar' }, n: 1, gold: 150 },
+        { text: '40 olay kartından 30’unu masada gör.', goal: { t: 'seenTotal' }, n: 30, gold: 300 },
+      ],
+    },
+  };
+  for (const c of LIST) Object.assign(c, STORY[c.id]);
   for (const c of LIST) {
     c.img = `chars/${c.id}.webp`;
     c.poster = `chars/${c.id}-poster.webp`;

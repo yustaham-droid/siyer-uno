@@ -63,7 +63,7 @@ class Game {
     this.saidOku = new Set();
     this.waitNext = new Set(); // Kampüs UNO: yanlış cevap verenler bir tur bekler
     // Öğrenme defteri: el bitince "bu elde öğrendiklerin" özeti için.
-    this.journal = { events: [], quizzes: [], bridges: [] };
+    this.journal = { events: [], quizzes: [], bridges: [], played: [] };
     this.dir = 1;
     this.cur = Math.floor(Math.random() * this.players.length);
     this.pending = { amount: 0, kind: null, plus4Count: 0 };
@@ -190,7 +190,7 @@ class Game {
     this.usedQuestions.push(i);
     const q = QUESTIONS[i];
     const options = shuffle([q.a, ...q.wrong.slice(0, 3)]);
-    return { q: q.q, options, answer: options.indexOf(q.a), exp: q.exp || '' };
+    return { q: q.q, options, answer: options.indexOf(q.a), exp: q.exp || '', src: q.src || '' };
   }
 
   isPlayable(card) {
@@ -355,14 +355,15 @@ class Game {
     }
     return out;
   }
-  noteCard(card) {
+  noteCard(card, pid = null) {
     if (card && card.kind === 'number' && !this.journal.events.includes(card.name)) this.journal.events.push(card.name);
+    if (card && pid && this.journal.played.length < 400) this.journal.played.push({ pid, kind: card.kind, name: card.kind === 'number' ? card.name : null });
   }
   playCards(pid, card, combo, opts) {
     if (!combo || !combo.length) return this.applyCard(pid, card, opts);
     const all = [card, ...combo];
     const last = all.pop();
-    for (const c of all) this.discard.push(c), this.noteCard(c);
+    for (const c of all) this.discard.push(c), this.noteCard(c, pid);
     this.stats[pid].combo++;
     this.addLog(`${this.player(pid).name} kombo yaptı: ${combo.length + 1} tane ${card.value} attı.`);
     this.applyCard(pid, last, opts);
@@ -379,7 +380,7 @@ class Game {
   applyCard(pid, card, opts) {
     const me = this.player(pid);
     this.discard.push(card);
-    this.noteCard(card);
+    this.noteCard(card, pid);
     this.lastPlay = { pid, cardId: card.id };
     this.drawnCardId = null;
     this.addLog(`${me.name} oynadı: ${this.cardLabel(card)}`, { card: card.img });
@@ -585,9 +586,9 @@ class Game {
     // Herkes doğru cevabı ve kısa açıklamasını görsün: soru sınıfta öğretici olsun.
     this.lastQuiz = {
       seq: (this.lastQuiz ? this.lastQuiz.seq : 0) + 1, t: Date.now(), pid, q: q.q, ok,
-      chosen: choice >= 0 ? q.options[choice] : null, answer: q.options[q.answer], exp: q.exp,
+      chosen: choice >= 0 ? q.options[choice] : null, answer: q.options[q.answer], exp: q.exp, src: q.src || '',
     };
-    if (this.journal.quizzes.length < 80) this.journal.quizzes.push({ pid, q: q.q, ok, options: q.options, answer: q.answer, chosen: choice, exp: q.exp || '' });
+    if (this.journal.quizzes.length < 80) this.journal.quizzes.push({ pid, q: q.q, ok, options: q.options, answer: q.answer, chosen: choice, exp: q.exp || '', src: q.src || '' });
     if (q.reason === 'hira') {
       if (ok) {
         this.give(pid, 1);

@@ -93,8 +93,9 @@
   }
   function show(name) {
     screen = name;
-    for (const s of ['menu', 'online', 'lobby', 'album', 'chars', 'cups', 'learn', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
+    for (const s of ['menu', 'online', 'lobby', 'album', 'chars', 'cups', 'learn', 'quests', 'road', 'game']) $('#' + s).classList.toggle('hidden', s !== name);
     if (name === 'menu') renderProfileBar();
+    if (window.speechSynthesis) speechSynthesis.cancel();
   }
   const myPlayer = () => S && S.game && S.game.players.find((p) => p.id === S.me.id);
   const nameOf = (id) => (S.room.members.find((m) => m.id === id) || {}).name || '?';
@@ -345,20 +346,78 @@
   }
   renderHello();
 
-  // ---------- profil: altın, seviye, kupa ----------
+  // ---------- ana menü (lobi): profil, karakter, görev balonu, OYNA ----------
+  const savedMode = () => (MODES[localStorage.getItem('siyeruno:mode')] ? localStorage.getItem('siyeruno:mode') : 'klasik');
+  const savedBots = (gm) => {
+    let b = Number(localStorage.getItem('siyeruno:bots') || 3);
+    if (gm === 'ensar' && b !== 3 && b !== 5) b = 3;
+    return b;
+  };
+  // Seçili karakterin sıradaki görevi (lobideki konuşma balonu ve görevler ekranı için).
+  function currentQuest(c) {
+    const P = Prof.get();
+    if (!c || !c.quests || !P.owned.includes(c.id)) return null;
+    const st = Prof.questState(c.id);
+    if (st.step >= c.quests.length) return { all: true };
+    const q = c.quests[st.step];
+    const prog = q.goal.t === 'seenTotal' ? Math.min(q.n, P.seen.length) : st.prog;
+    return { q, prog, step: st.step };
+  }
   function renderProfileBar() {
     const P = Prof.get();
     const L = Prof.level();
     const lg = Prof.league();
+    const c = Chars.byId(P.avatar) || Chars.LIST[0];
     $('#profileBar').innerHTML = `${Chars.avatarHTML(P.avatar, '', 'big')}
-      <span class="pb-main"><b>${esc(getStoredName() || 'Oyuncu')}</b><small>Seviye ${L.level} · ${Prof.title(L.level)}</small>
-        <span class="xpbar" title="${L.into}/${L.need} XP"><i style="width:${Math.round((L.into / L.need) * 100)}%"></i></span></span>
-      <span class="pb-stats"><span class="gold" title="Altın"><i class="coin"></i>${P.gold}</span><span class="cup" style="--lc:${lg.color}" title="${esc(lg.name)}"><i class="trophy"></i>${P.cups}</span></span>`;
+      <span class="pb-main"><b>${esc(getStoredName() || 'Oyuncu')}</b><small><span class="lvl">${L.level}</span>${esc(Prof.title(L.level))}</small>
+        <span class="xpbar" title="${L.into}/${L.need} XP"><i style="width:${Math.round((L.into / L.need) * 100)}%"></i></span></span>`;
+    $('#lbCups').innerHTML = `<i class="trophy" style="--lc:${lg.color}"></i><b>${P.cups}</b><small>${esc(lg.name)}</small>`;
+    $('#lbGold').innerHTML = `<i class="coin"></i><b>${P.gold}</b>`;
+    // Karakter: 3B model (USB kopyasında resim). Aynı karakterse yeniden yüklenmez.
+    const box = $('#lbModel');
+    if (box.dataset.av !== c.id) {
+      box.dataset.av = c.id;
+      const can3d = c.model && location.protocol !== 'file:';
+      box.innerHTML = can3d
+        ? `<model-viewer src="${esc(c.model)}" poster="${esc(c.poster)}" auto-rotate rotation-per-second="14deg" camera-orbit="150deg 80deg auto" disable-zoom disable-pan interaction-prompt="none" shadow-intensity="1.1" shadow-softness="0.9" exposure="1.1" alt="${esc(c.name)}"></model-viewer>`
+        : `<img src="${esc(c.poster)}" alt="${esc(c.name)}" />`;
+      if (can3d) loadModelViewer();
+    }
+    $('#lbName').innerHTML = `<b>${esc(c.name)}</b>${c.legend ? '<span class="legend-tag">Efsane</span>' : ''}`;
+    const cq = currentQuest(c);
+    $('#lbBubble').innerHTML = cq && cq.q
+      ? `<small>${esc(c.name)} diyor ki:</small><span>${esc(cq.q.text)}</span><span class="qbar"><i style="width:${Math.round((100 * cq.prog) / cq.q.n)}%"></i></span><em>${cq.prog}/${cq.q.n} · <i class="coin"></i>${cq.q.gold}</em>`
+      : cq && cq.all
+      ? `<small>${esc(c.name)} diyor ki:</small><span>Bütün görevlerimi bitirdin, sağ ol! Hikâyemi baştan dinlemek ister misin?</span>`
+      : `<small>${esc(c.name)} diyor ki:</small><span>${esc(c.role || c.desc)}</span>`;
+    const gm = savedMode();
+    $('#lbMode').textContent = MODES[gm].name;
+    $('#lbBots').textContent = `${savedBots(gm)} rakip · değiştir`;
+    $('#roadDot').classList.toggle('hidden', !Prof.roadReady());
+    const daily = Prof.dailyList();
+    $('#questDot').classList.toggle('hidden', daily.every((q) => q.done));
   }
   renderProfileBar();
-  $('#profileBar').onclick = () => openChars();
+  $('#profileBar').onclick = () => openCups();
+  $('#lbCups').onclick = () => openRoad();
+  $('#lbGold').onclick = () => openChars();
+  $('#lbHero').onclick = () => openChars();
+  $('#lbBubble').onclick = () => openQuests();
   $('#mChars').onclick = () => openChars();
   $('#mCups').onclick = () => openCups();
+  $('#mQuests').onclick = () => openQuests();
+  $('#mRoad').onclick = () => openRoad();
+  // OYNA: son seçilen modla hemen botlu masaya otur. Adı yoksa önce ayar penceresi açılır.
+  $('#mPlay').onclick = () => {
+    if (!getStoredName()) return $('#mPlayBots').onclick();
+    const gm = savedMode();
+    startLocal({
+      bots: savedBots(gm), mode: gm,
+      bonus: localStorage.getItem('siyeruno:bonus') !== '0',
+      speed: gm === 'turbo' || localStorage.getItem('siyeruno:speed') === '1',
+      smartRef: smartPref(),
+    });
+  };
 
   // Mod seçici: botlu masada, tahtada ve lobide aynı açıklamalar.
   const modeButtons = (keys, sel) =>
@@ -381,8 +440,8 @@
        <p class="muted small" style="margin:14px 0 0">Rakip sayısı</p>
        <div class="seg" id="bSeg">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${n === bots ? 'sel' : ''}">${n}</button>`).join('')}</div>
        <div class="settings">
-         <label class="check"><input type="checkbox" id="bBonus" checked /> Bonus kartlar</label>
-         <label class="check"><input type="checkbox" id="bSpeed" /> Hız Modu: her hamleye 10 saniye</label>
+         <label class="check"><input type="checkbox" id="bBonus" ${localStorage.getItem('siyeruno:bonus') !== '0' ? 'checked' : ''} /> Bonus kartlar</label>
+         <label class="check"><input type="checkbox" id="bSpeed" ${localStorage.getItem('siyeruno:speed') === '1' ? 'checked' : ''} /> Hız Modu: her hamleye 10 saniye</label>
          <label class="check"><input type="checkbox" id="bSmart" ${smartPref() ? 'checked' : ''} /> Akıllı hakem: köprülere bilgisayar karar versin, nedenini açıklasın</label>
        </div>
        <div class="row"><button class="btn primary" id="bGo">Masaya otur</button></div>`,
@@ -410,6 +469,8 @@
           if (nm) localStorage.setItem('siyeruno:name', nm);
           localStorage.setItem('siyeruno:bots', bots);
           localStorage.setItem('siyeruno:mode', gmode);
+          localStorage.setItem('siyeruno:bonus', box.querySelector('#bBonus').checked ? '1' : '0');
+          localStorage.setItem('siyeruno:speed', box.querySelector('#bSpeed').checked ? '1' : '0');
           renderHello();
           done({ bots, mode: gmode, bonus: box.querySelector('#bBonus').checked, speed: box.querySelector('#bSpeed').checked, smartRef: box.querySelector('#bSmart').checked });
         };
@@ -549,6 +610,8 @@
     return a;
   };
   // Olayın başladığı yıla göre dönemler (üst sınır, ad, kısa açıklama).
+  // Sorunun dayandığı kaynak (ders kitabı sayfası ya da TDV İslâm Ansiklopedisi maddesi).
+  const srcHTML = (src) => (src ? `<p class="q-src">Kaynak: ${esc(src)}</p>` : '');
   const PERIODS = [
     [571, 'Doğum yılı', 'Fil Vakası, Mekke’de doğum ve yetim büyüyen bir çocuk.'],
     [584, 'Çocukluk', 'Dedesi ve amcasının yanında geçen yıllar, Şam yolculuğu.'],
@@ -664,7 +727,8 @@
         ${r.fixed ? `<p class="muted small">${r.fixed} eski yanlışını düzelttin.</p>` : ''}
         ${r.levelUp ? `<p class="rw-level">Seviye atladın: ${r.levelUp}. seviye, ${esc(Prof.title(r.levelUp))}!</p>` : ''}
         ${r.badges.map((b) => `<p class="rw-badge"><i class="trophy"></i> Yeni kupa: <b>${esc(b.name)}</b> (+${b.gold} altın)</p>`).join('')}</div>
-        ${wrong.length ? `<h4>Yanlış yaptıkların</h4>${wrong.map((x) => `<div class="ls-q no"><span class="ls-mark">✗</span><div><p>${esc(x.q.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(x.q.a)}</b></p>${x.q.exp ? `<p class="ls-x">${esc(x.q.exp)}</p>` : ''}</div></div>`).join('')}` : ''}
+        ${questDoneHTML(r.quests)}
+        ${wrong.length ? `<h4>Yanlış yaptıkların</h4>${wrong.map((x) => `<div class="ls-q no"><span class="ls-mark">✗</span><div><p>${esc(x.q.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(x.q.a)}</b></p>${x.q.exp ? `<p class="ls-x">${esc(x.q.exp)}</p>` : ''}${srcHTML(x.q.src)}</div></div>`).join('')}` : ''}
         <div class="row"><button class="btn primary" data-ps>Yeni tur</button>${missedBtn}<button class="btn ghost" data-tl>Zaman çizelgesi</button></div></div>`;
     } else {
       const it = practice.list[practice.i];
@@ -675,7 +739,7 @@
         .join('')}</div><p class="muted small">${practice.fromMissed ? 'Yanlışlarını tekrar ediyorsun' : 'Soru çalış'} · ${practice.i + 1}/${practice.list.length}</p>
         <p class="question">${esc(it.src.q)}</p>
         <div class="opts">${it.options.map((o, k) => `<button data-i="${k}" class="${picked == null ? '' : k === it.answer ? 'right' : k === picked ? 'wrong' : 'dim'}" ${picked == null ? '' : 'disabled'}><span class="letter">${'ABCD'[k]}</span>${esc(o)}</button>`).join('')}</div>
-        ${picked == null ? '' : `<div class="pr-exp ${ok ? 'ok' : 'no'}"><b>${ok ? 'Doğru!' : `Doğrusu: ${esc(it.src.a)}`}</b>${it.src.exp ? `<p>${esc(it.src.exp)}</p>` : ''}</div><div class="row"><button class="btn primary" data-next>${practice.i + 1 < practice.list.length ? 'Sonraki soru' : 'Sonucu gör'}</button></div>`}</div>`;
+        ${picked == null ? '' : `<div class="pr-exp ${ok ? 'ok' : 'no'}"><b>${ok ? 'Doğru!' : `Doğrusu: ${esc(it.src.a)}`}</b>${it.src.exp ? `<p>${esc(it.src.exp)}</p>` : ''}${srcHTML(it.src.src)}</div><div class="row"><button class="btn primary" data-next>${practice.i + 1 < practice.list.length ? 'Sonraki soru' : 'Sonucu gör'}</button></div>`}</div>`;
       body.querySelectorAll('[data-i]').forEach(
         (b) => (b.onclick = () => {
           if (practice.picked != null) return;
@@ -709,7 +773,7 @@
       body.innerHTML = '<div class="pr-intro"><h3>Yanlışın yok</h3><p>Oyunda ya da soru çalışmada yanlış cevapladığın sorular burada toplanır. Tekrar edip doğru bildiğinde listeden silinir.</p><div class="row"><button class="btn primary" data-ps>Soru çalış</button></div></div>';
     } else {
       body.innerHTML = `<p class="muted">${P.missed.length} soru tekrar bekliyor. Doğru cevapları oku, sonra kendini sına.</p><div class="row"><button class="btn primary" data-pm>Tekrar et (${Math.min(10, P.missed.length)} soru)</button></div>
-        ${P.missed.slice().reverse().map((m) => `<div class="ls-q no"><span class="ls-mark">✗</span><div><p>${esc(m.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(m.a)}</b></p>${m.exp ? `<p class="ls-x">${esc(m.exp)}</p>` : ''}</div></div>`).join('')}`;
+        ${P.missed.slice().reverse().map((m) => `<div class="ls-q no"><span class="ls-mark">✗</span><div><p>${esc(m.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(m.a)}</b></p>${m.exp ? `<p class="ls-x">${esc(m.exp)}</p>` : ''}${srcHTML(m.src)}</div></div>`).join('')}`;
     }
     const ps = body.querySelector('[data-ps]');
     if (ps) ps.onclick = () => startPractice(false);
@@ -718,14 +782,12 @@
   }
 
   // El sonunda: bu elde masaya gelen olaylar, sorular ve köprüler. Takım modunda sınıf karnesi.
-  const learnCache = {};
   function learnSummaryHTML(g) {
     const j = g.journal;
     if (!j) return '';
     const teams = !!S.room.teams;
     const player = !!myPlayer() && !teams;
-    if (player && !learnCache[g.gid]) learnCache[g.gid] = Prof.noteGame(g.gid, j, S.me.id) || { fresh: [], badges: [], seen: true };
-    const L = learnCache[g.gid] || { fresh: [], badges: [] };
+    const L = (player && notesFor(g)) || { fresh: [], badges: [] };
     const ev = j.events.map((n) => ({ n, y: yearsOf(n), inf: infoFor({ kind: 'number', name: n }) })).sort((a, b) => a.y[0] - b.y[0] || a.y[1] - b.y[1]);
     const evHTML = ev.length
       ? `<div class="ls-sec"><h4>Masaya gelen olaylar, yaşandığı sırayla</h4><ol class="ls-events">${ev
@@ -737,7 +799,7 @@
     const others = j.quizzes.filter((z) => !mine(z));
     const qHTML = qs.length
       ? `<div class="ls-sec"><h4>Sorular</h4>${qs
-          .map((z) => `<div class="ls-q ${z.ok ? 'ok' : 'no'}"><span class="ls-mark">${z.ok ? '✓' : '✗'}</span><div><p>${!player ? `<b>${esc(nameOf(z.pid))}:</b> ` : ''}${esc(z.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(z.options[z.answer])}</b>${!z.ok && z.chosen >= 0 ? ` <span class="muted">(verilen: ${esc(z.options[z.chosen])})</span>` : ''}</p>${z.exp ? `<p class="ls-x">${esc(z.exp)}</p>` : ''}</div></div>`)
+          .map((z) => `<div class="ls-q ${z.ok ? 'ok' : 'no'}"><span class="ls-mark">${z.ok ? '✓' : '✗'}</span><div><p>${!player ? `<b>${esc(nameOf(z.pid))}:</b> ` : ''}${esc(z.q)}</p><p class="ls-a">Doğru cevap: <b>${esc(z.options[z.answer])}</b>${!z.ok && z.chosen >= 0 ? ` <span class="muted">(verilen: ${esc(z.options[z.chosen])})</span>` : ''}</p>${z.exp ? `<p class="ls-x">${esc(z.exp)}</p>` : ''}${srcHTML(z.src)}</div></div>`)
           .join('')}</div>`
       : '';
     const oHTML = others.length ? `<p class="muted small">Diğer oyunculara ${others.length} soru soruldu, ${others.filter((z) => z.ok).length} tanesi doğru bilindi.</p>` : '';
@@ -1134,7 +1196,7 @@
     if (S.game.mode === 'kampus' && asker && asker.bot) return; // Kampüs'te botlar çok soru cevaplar, akış günlüğünde görünür
     const who = nameOf(lq.pid);
     const verdict = lq.ok ? `${esc(who)} doğru bildi.` : lq.chosen ? `${esc(who)} “${esc(lq.chosen)}” dedi, doğrusu başka.` : `${esc(who)} cevap veremedi.`;
-    ban.innerHTML = `<div class="learn-h ${lq.ok ? 'ok' : 'no'}">${verdict}</div><p class="learn-q">${esc(lq.q)}</p><p class="learn-a">Doğru cevap: <b>${esc(lq.answer)}</b></p>${lq.exp ? `<p class="learn-x">${esc(lq.exp)}</p>` : ''}<div class="row"><button class="btn small" data-close>Tamam</button></div>`;
+    ban.innerHTML = `<div class="learn-h ${lq.ok ? 'ok' : 'no'}">${verdict}</div><p class="learn-q">${esc(lq.q)}</p><p class="learn-a">Doğru cevap: <b>${esc(lq.answer)}</b></p>${lq.exp ? `<p class="learn-x">${esc(lq.exp)}</p>` : ''}${srcHTML(lq.src)}<div class="row"><button class="btn small" data-close>Tamam</button></div>`;
     ban.querySelector('[data-close]').onclick = () => ban.classList.add('hidden');
     ban.classList.remove('hidden');
     clearTimeout(learnTimer);
@@ -1212,9 +1274,10 @@
       const w = g.winner;
       const back = S.room.local ? 'Menüye dön' : 'Lobiye dön';
       const iWon = !S.room.teams && (w.id === S.me.id || (w.team && w.team.includes(S.me.id)));
+      const notes = notesFor(g) || {}; // önce görevler: toplam altın görev ödülünü de göstersin
       const head = w.team ? `${esc(w.teamName)} takımı kazandı (${w.team.map((id) => esc(nameOf(id))).join(' ve ')})` : w.id === S.me.id && !S.room.teams ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı';
       html = `<h3>${head}</h3>
-        <p class="muted">${w.team ? 'Rakip takımın' : 'Diğerlerinin'} elinde kalan kartlar ${w.points} puan etti.</p>${rewardHTML(g, iWon)}${learnSummaryHTML(g)}${scoresTable(w.id)}
+        <p class="muted">${w.team ? 'Rakip takımın' : 'Diğerlerinin'} elinde kalan kartlar ${w.points} puan etti.</p>${rewardHTML(g, iWon)}${questDoneHTML(notes.quests)}${learnSummaryHTML(g)}${scoresTable(w.id)}
         ${isHost() ? `<div class="row"><button class="btn primary" id="nextRound">Yeni el</button><button class="btn" id="toLobby">${back}</button></div>` : '<p class="muted">Yeni eli oda kurucusu başlatacak.</p>'}`;
       bind = (box) => {
         const nr = box.querySelector('#nextRound');
@@ -1282,12 +1345,15 @@
         </div>
         <div class="ch-wallet"><span class="gold"><i class="coin"></i>${P.gold}</span><small>altının var</small></div>
       </div>
+      ${charStoryHTML(c)}
       <div class="char-grid">${Chars.LIST.map((x) => {
         const own = P.owned.includes(x.id);
-        return `<button class="char-card ${x.id === sel ? 'sel' : ''} ${own ? 'own' : 'locked'}" data-c="${x.id}">${Chars.avatarHTML(x.id, '', 'md')}<b>${esc(x.name)}</b><small>${P.avatar === x.id ? 'Seçili' : own ? 'Senin' : `<i class="coin"></i>${x.price}`}</small></button>`;
+        const qs = own ? Prof.questState(x.id).step : 0;
+        return `<button class="char-card ${x.id === sel ? 'sel' : ''} ${own ? 'own' : 'locked'}" data-c="${x.id}">${Chars.avatarHTML(x.id, '', 'md')}<b>${esc(x.name)}</b><small>${P.avatar === x.id ? 'Seçili' : own ? 'Senin' : `<i class="coin"></i>${x.price}`}${own ? ` · ${qs}/3 görev` : ''}</small></button>`;
       }).join('')}</div>
       <p class="muted small">Altın nasıl kazanılır? Her elde 10, her doğru cevapta 5, her geçerli köprüde 8, kazandığın elde 40 altın. Seviye atlayınca ve kupa kazanınca da altın gelir.</p>`;
     $('#charsBody').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => ((charPreview = b.dataset.c), renderChars())));
+    bindStory($('#charsBody'), c);
     const pick = $('#charsBody').querySelector('[data-pick]');
     if (pick) pick.onclick = () => (Prof.select(pick.dataset.pick), (charPreview = null), renderChars(), toast('Karakterin değişti.'));
     const buy = $('#charsBody').querySelector('[data-buy]');
@@ -1301,12 +1367,128 @@
       toast(`${ch.name} artık senin!` + (r.badges && r.badges.length ? ` Yeni kupa: ${r.badges.map((b) => b.name).join(', ')}.` : ''));
     };
   }
+  // ---------- karakter hikâyesi, görevler, kupa yolu ----------
+  function say(text) {
+    if (!window.speechSynthesis) return toast('Bu cihaz sesli okumayı desteklemiyor.', true);
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'tr-TR';
+    u.rate = 0.95;
+    const v = speechSynthesis.getVoices().find((x) => /^tr/i.test(x.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+  const qbar = (prog, n) => `<span class="qbar"><i style="width:${Math.round((100 * Math.min(prog, n)) / n)}%"></i></span>`;
+  function charStoryHTML(c) {
+    const P = Prof.get();
+    const owned = P.owned.includes(c.id);
+    const st = Prof.questState(c.id);
+    const chapters = c.story
+      .map((ch, i) => {
+        const open = owned ? i <= st.step : i === 0;
+        return open
+          ? `<article class="chap"><header><span class="chap-n">${i + 1}. bölüm</span><b>${esc(ch.t)}</b><button class="btn ghost small" data-say="${i}">Dinle</button></header><p>${esc(ch.x)}</p></article>`
+          : `<article class="chap locked"><header><span class="chap-n">${i + 1}. bölüm</span><b>${esc(ch.t)}</b></header><p>${owned ? `${i}. görevi tamamlayınca açılır.` : 'Karakteri alınca hikâyenin devamı açılır.'}</p></article>`;
+      })
+      .join('');
+    const quests = c.quests
+      .map((q, i) => {
+        const done = owned && i < st.step;
+        const cur = owned && i === st.step;
+        const prog = done ? q.n : cur ? (q.goal.t === 'seenTotal' ? Math.min(q.n, P.seen.length) : st.prog) : 0;
+        return `<li class="qst ${done ? 'done' : cur ? 'cur' : 'locked'}"><span class="qst-mark">${done ? '✓' : i + 1}</span><div><b>${esc(q.text)}</b>${qbar(prog, q.n)}<small>${prog}/${q.n}${i + 1 < c.story.length ? ` · ${i + 2}. bölümü açar` : ''}</small></div><span class="gold"><i class="coin"></i>${q.gold}</span></li>`;
+      })
+      .join('');
+    const note = !owned
+      ? 'Görevler karakteri alınca başlar.'
+      : st.step >= c.quests.length
+      ? 'Bütün görevleri bitirdin; hikâyenin tamamı açık!'
+      : P.avatar === c.id
+      ? 'Bu karakterle oynadıkça görevi ilerler.'
+      : 'Görevin ilerlemesi için bu karakteri seç.';
+    return `<div class="char-story"><p class="ch-role"><b>Amacı:</b> ${esc(c.role)}</p><h4>Hikâyesi</h4><div class="chaps">${chapters}</div><h4>Görevleri</h4><ol class="qsts">${quests}</ol><p class="muted small">${note}</p></div>`;
+  }
+  function bindStory(root, c) {
+    root.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => {
+      const ch = c.story[Number(b.dataset.say)];
+      say(`${ch.t}. ${ch.x}`);
+    }));
+  }
+
+  function openQuests() {
+    const P = Prof.get();
+    const daily = Prof.dailyList();
+    const c = Chars.byId(P.avatar) || Chars.LIST[0];
+    const owned = Chars.LIST.filter((x) => P.owned.includes(x.id));
+    $('#questsBody').innerHTML = `
+      <section class="q-sec"><h3>Günlük görevler</h3><p class="muted small">Her gün üç yeni görev. Ödül görev bitince kendiliğinden gelir.</p>
+        <ol class="qsts">${daily.map((q, i) => `<li class="qst ${q.done ? 'done' : 'cur'}"><span class="qst-mark">${q.done ? '✓' : i + 1}</span><div><b>${esc(q.text)}</b>${qbar(q.prog, q.n)}<small>${q.prog}/${q.n}</small></div><span class="gold"><i class="coin"></i>${q.gold}</span></li>`).join('')}</ol></section>
+      <section class="q-sec"><h3>${esc(c.name)} ile görevler</h3>${charStoryHTML(c).replace('<div class="char-story">', '<div class="char-story compact">')}</section>
+      <section class="q-sec"><h3>Bütün karakterlerin</h3><div class="q-chars">${owned
+        .map((x) => {
+          const st = Prof.questState(x.id);
+          return `<button class="q-char" data-c="${x.id}">${Chars.avatarHTML(x.id, '', 'md')}<b>${esc(x.name)}</b>${qbar(st.step, x.quests.length)}<small>${st.step}/${x.quests.length} görev · ${Math.min(st.step + 1, x.story.length)}/${x.story.length} bölüm</small></button>`;
+        })
+        .join('')}</div><p class="muted small">Yeni karakterleri altınla ya da Kupa Yolu’nda kazanırsın.</p></section>`;
+    bindStory($('#questsBody'), c);
+    $('#questsBody').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => ((charPreview = b.dataset.c), openChars())));
+    show('quests');
+    $('#quests').scrollTop = 0;
+  }
+
+  function openRoad() {
+    const P = Prof.get();
+    const L = Prof.level();
+    const lg = Prof.league();
+    const road = Prof.ROAD;
+    const next = road.find((r) => P.best < r.at);
+    const item = (r) => {
+      const got = P.road.includes(r.at);
+      const ready = !got && P.best >= r.at;
+      const ch = r.char && Chars.byId(r.char);
+      const reward = ch && !P.owned.includes(ch.id) || (ch && got)
+        ? `${Chars.avatarHTML(ch.id, '', 'md')}<span><b>${esc(ch.name)}</b><small>karakter</small></span>`
+        : `<i class="coin big"></i><span><b>${r.gold} altın</b>${ch ? `<small>${esc(ch.name)} zaten sende</small>` : ''}</span>`;
+      return `<li class="rd ${got ? 'got' : ready ? 'ready' : 'lock'}"><span class="rd-at"><i class="trophy"></i>${r.at}</span><div class="rd-rw">${reward}${r.league ? `<span class="rd-lg">${esc(r.league)} ligi</span>` : ''}</div>${ready ? `<button class="btn primary small" data-claim="${r.at}">Al</button>` : got ? '<span class="rd-ok">Alındı</span>' : `<span class="rd-left">${r.at - P.best} kupa kaldı</span>`}</li>`;
+    };
+    $('#roadBody').innerHTML = `
+      <div class="league" style="--lc:${lg.color}"><i class="trophy big"></i><div><b>${P.cups} kupa · ${esc(lg.name)}</b><small>En yüksek: ${P.best} kupa. ${next ? `Sonraki ödül ${next.at} kupada.` : 'Bütün ödülleri açtın!'} Kazandığın her el +30, kaybettiğin her el −10 kupa.</small></div></div>
+      <ol class="road">${road.map(item).join('')}</ol>
+      <h3>Rütbeler</h3>
+      <p class="muted small">Ligler kupanla, unvanlar seviyenle yükselir. Seviye için XP; her el, doğru cevap, köprü ve soru çalışma XP getirir.</p>
+      <div class="leagues">${Prof.LEAGUES.map(([at, name, color]) => `<span class="lg ${P.cups >= at ? 'on' : ''}" style="--lc:${color}"><i class="trophy"></i>${esc(name)}<small>${at}</small></span>`).join('')}</div>
+      <div class="titles">${[[1, 'Çırak'], [3, 'Talebe'], [5, 'Kervancı'], [8, 'Kâtip'], [12, 'Âlim'], [16, 'Siyer Üstadı']].map(([lv, t]) => `<span class="ttl ${L.level >= lv ? 'on' : ''}"><b>${esc(t)}</b><small>${lv}. seviye</small></span>`).join('')}</div>`;
+    $('#roadBody').querySelectorAll('[data-claim]').forEach((b) => (b.onclick = () => {
+      const r = Prof.claimRoad(Number(b.dataset.claim));
+      if (!r) return;
+      toast(r.char ? `Yeni karakter: ${Chars.byId(r.char).name}!` : `+${r.gold} altın!`);
+      openRoad();
+    }));
+    show('road');
+  }
+
+  // El sonunda görev ve hikâye bildirimleri.
+  const notesCache = {};
+  function notesFor(g) {
+    if (notesCache[g.gid]) return notesCache[g.gid];
+    if (!g.journal || S.room.teams || !myPlayer()) return null;
+    const w = g.winner;
+    const won = !!w && (w.id === S.me.id || (w.team && w.team.includes(S.me.id)));
+    return (notesCache[g.gid] = Prof.noteGame(g.gid, g.journal, S.me.id, { won, mode: g.mode }) || { fresh: [], badges: [], quests: [] });
+  }
+  const questDoneHTML = (list) =>
+    list && list.length
+      ? `<div class="quest-done">${list
+          .map((q) => `<p><i class="coin"></i><b>Görev tamam:</b> ${esc(q.text)} <span class="gold">+${q.gold}</span>${q.chapter ? `<br /><small>${esc(q.char)} hikâyesinin yeni bölümü açıldı: “${esc(q.chapter)}”</small>` : q.last ? `<br /><small>${esc(q.char)} ile bütün görevleri bitirdin!</small>` : ''}</p>`)
+          .join('')}</div>`
+      : '';
+
   // 3B karakterler için model-viewer yalnızca gerektiğinde yüklenir.
-  let mvLoading = false;
+  // (Lobi bunu dosyanın başında çağırdığı için durum değişkeni yerine DOM'a bakılır.)
   function loadModelViewer() {
-    if (mvLoading || customElements.get('model-viewer')) return;
-    mvLoading = true;
+    if (customElements.get('model-viewer') || document.getElementById('mvScript')) return;
     const sc = document.createElement('script');
+    sc.id = 'mvScript';
     sc.src = 'vendor/model-viewer.min.js';
     document.head.appendChild(sc);
   }

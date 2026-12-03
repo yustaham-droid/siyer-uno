@@ -109,7 +109,7 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
   (4/6 kişi, karşılıklı takımlar, eşinin eli görünür), Kampüs UNO (her sayı kartında soru; yanlışta bir tur beklenir).
   Test: `node test/modes.test.js`.
 - Soru üretici (`quizgen.js`): kartların hikâye ve tarihlerinden “hangisi önce”, “ne zaman”, “hangi kartın
-  hikâyesi” soruları üretir; `questions.json`daki 189 sorunun yanına yüzlerce soru ekler.
+  hikâyesi” soruları üretir; `questions.json`daki 309 sorunun yanına yüzlerce soru ekler.
 - Siyer’i öğren (menü): 40 olayın dönemlere ayrılmış zaman çizelgesi (masada görülenler işaretlenir), 10 soruluk
   soru çalışma turları ve “Yanlışlarım” tekrarı. El sonunda “Bu elde öğrendiklerin” özeti: olaylar yaşandığı sırayla,
   sorular cevap ve açıklamalarıyla, köprüler ve hakemin gerekçesi; takım modunda sınıf karnesi. Motor bunu
@@ -119,10 +119,18 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
   `public/chars/` altında `<id>.webp` (yuvarlak simge), `<id>-poster.webp` ve `<id>.glb` (karakter menüsünde döndürülebilir
   model) dosyası var. Görüntüleyici `@google/model-viewer`; `npm run build` onu `public/vendor/` altına kopyalar.
   USB kopyasında (file://) 3B yerine poster resmi görünür. Yeni karakter: üç dosyayı koy, listeye ekle.
+  `chars.js` içindeki `STORY`: her karakterin amacı (`role`), karakterin ağzından 3 bölümlük hikâyesi ve 3 görevi.
+  Görev tamamlandıkça bölüm açılır; “Dinle” düğmesi tarayıcının Türkçe sesiyle okur.
+- Ana menü (lobi): ortada seçili karakterin 3B modeli ve sıradaki görevi, solda Karakterler/Görevler/Öğren/Albüm,
+  sağda Kupa Yolu/Kupalar/Kurallar/Ayarlar, altta mod seçimi ve tek dokunuşla “OYNA” (son ayarlarla botlara karşı).
+- Görevler ve Kupa Yolu (`profile.js`): günde 3 günlük görev (`DAILY_POOL`), karakter görev zinciri ve en yüksek
+  kupaya göre açılan `ROAD` ödülleri (altın, lig, karakter). El sonu penceresinde tamamlanan görevler görünür.
 
 ## Soruları değiştirmek
 
-`questions.json` içindeki her soru: `q` (soru), `a` (doğru cevap), `wrong` (3 yanlış seçenek).
+`questions.json` içindeki her soru: `q` (soru), `a` (doğru cevap), `wrong` (3 yanlış seçenek), `exp` (kısa açıklama),
+`src` (kaynak: “Ders kitabı, s. 23” ya da “TDV İslâm Ansiklopedisi, “Hicret” md.”). Sorular yayımlanmış soru
+bankalarından kopyalanmaz; ders kitabı ve TDV İslâm Ansiklopedisi esas alınarak özgün yazılır.
 Değiştirdikten sonra `npm run build` (uygulama için) ve sunucuyu yeniden başlat.
 
 ## Dosyalar
