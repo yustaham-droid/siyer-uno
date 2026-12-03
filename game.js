@@ -1,9 +1,11 @@
 // SİYER-UNO oyun motoru (sunucu tarafı, yetkili durum).
 const { COLORS, COLOR_TR, BELT_TR, buildDeck } = require('./cards');
 const QUESTIONS = require('./questions.json');
+const referee = require('./referee');
 
 const BRIDGE_WINDOW_MS = 8000;  // "Senet göster!" için süre
 const VOTE_MS = 20000;          // oylama süresi
+const VERDICT_MS = 7000;        // akıllı hakemin kararını herkes okusun diye bekleme
 const QUIZ_MS = 25000;
 const ERKAM_MS = 20000;
 const SPEED_TURN_MS = 10000;    // Hız Modu
@@ -28,7 +30,7 @@ class GameError extends Error {}
 class Game {
   /**
    * players: [{id, name, bot}]
-   * opts: {bonus, speed}
+   * opts: {bonus, speed, smartRef}
    */
   constructor(players, opts = {}) {
     this.opts = { bonus: true, speed: false, ...opts };
@@ -241,6 +243,18 @@ class Game {
         challenger: null, votes: {},
       };
       this.addLog(`${this.player(pid).name} köprüyle ${this.cardLabel(card)} oynadı: “${text}”`, { card: card.img });
+      if (this.opts.smartRef) {
+        // Akıllı hakem köprüyü hemen değerlendirir; itiraz beklenmez.
+        let v;
+        try {
+          v = referee.judge(this.topCard(), card, bridge.type, text);
+        } catch (e) {
+          v = { ok: true, sure: false, reason: 'Hakem bu köprüyü değerlendiremedi, köprü kabul.', tip: '' };
+        }
+        this.bridge.verdict = v;
+        this.bridge.deadline = Date.now() + VERDICT_MS;
+        this.addLog(`Akıllı hakem: ${v.ok ? 'geçerli' : 'geçersiz'}. ${v.reason}`);
+      }
       this.turnDeadline = null;
       this.botAt = null;
       return;
@@ -494,6 +508,7 @@ class Game {
     if (!this.player(pid)) throw new GameError('Yalnızca oyuncular itiraz edebilir.');
     if (b.pid === pid) throw new GameError('Kendi köprüne itiraz edemezsin.');
     if (b.challenger) throw new GameError('Zaten itiraz edildi.');
+    if (b.verdict) throw new GameError('Bu köprüye akıllı hakem karar verdi.');
     b.challenger = pid;
     b.deadline = Date.now() + VOTE_MS;
     b.votes = {};
@@ -513,8 +528,15 @@ class Game {
   }
   refereeDecide(valid) {
     const b = this.bridge;
-    if (this.phase !== 'bridge' || !b || !b.challenger) throw new GameError('Karar bekleyen itiraz yok.');
-    this.resolveBridge(!!valid, 'hakem kararı');
+    if (this.phase !== 'bridge' || !b || !(b.challenger || b.verdict)) throw new GameError('Karar bekleyen itiraz yok.');
+    if (b.verdict) b.overridden = !!valid !== b.verdict.ok;
+    this.resolveBridge(!!valid, b.verdict ? (b.overridden ? 'öğretmen hakemin kararını değiştirdi' : 'akıllı hakem, öğretmen onayladı') : 'hakem kararı');
+  }
+  // Akıllı hakemin kararını beklemeden uygula (okuyan oyuncu "Devam" der).
+  acceptVerdict() {
+    const b = this.bridge;
+    if (this.phase !== 'bridge' || !b || !b.verdict) throw new GameError('Hakem kararı yok.');
+    this.resolveBridge(b.verdict.ok, 'akıllı hakem');
   }
   // Oy verenler: köprüyü kuran ve itiraz eden dışındaki herkes.
   voters() {
@@ -537,7 +559,9 @@ class Game {
     this.phase = 'play';
     const me = this.player(b.pid);
     if (ok) {
-      if (b.challenger) {
+      if (b.verdict && !b.challenger) {
+        this.addLog(`Köprü geçerli sayıldı (${detail}).`);
+      } else if (b.challenger) {
         this.give(b.challenger, 1);
         this.addLog(`Köprü geçerli sayıldı (${detail}). İtiraz eden ${this.player(b.challenger).name} 1 kart çekti.`);
       } else {
@@ -556,7 +580,7 @@ class Game {
   tick(now) {
     if (this.phase === 'over') return false;
     // Botlar köprülere ara sıra itiraz eder (2 sn düşündükten sonra, her köprüde bir kez).
-    if (this.phase === 'bridge' && this.bridge && !this.bridge.challenger) {
+    if (this.phase === 'bridge' && this.bridge && !this.bridge.challenger && !this.bridge.verdict) {
       const b = this.bridge;
       if (!b.botCheckAt) b.botCheckAt = now + 2000;
       else if (!b.botChecked && now >= b.botCheckAt) {
@@ -569,7 +593,8 @@ class Game {
       }
     }
     if (this.phase === 'bridge' && this.bridge && now >= this.bridge.deadline) {
-      if (this.bridge.challenger) this.resolveVoteIfDone(true);
+      if (this.bridge.verdict) this.resolveBridge(this.bridge.verdict.ok, 'akıllı hakem');
+      else if (this.bridge.challenger) this.resolveVoteIfDone(true);
       else this.resolveBridge(true);
       return true;
     }
@@ -680,7 +705,7 @@ class Game {
       bridge: this.bridge && {
         pid: this.bridge.pid, card: this.bridge.card, text: this.bridge.text,
         typeName: BRIDGE_TYPES[this.bridge.type], deadline: this.bridge.deadline,
-        challenger: this.bridge.challenger, votes: this.bridge.votes, referee: this.hasReferee,
+        challenger: this.bridge.challenger, votes: this.bridge.votes, referee: this.hasReferee, verdict: this.bridge.verdict || null,
         voters: this.voters().map((p) => p.id),
       },
       lastQuiz: this.lastQuiz || null,
@@ -690,4 +715,4 @@ class Game {
   }
 }
 
-module.exports = { Game, GameError, BRIDGE_TYPES };
+module.exports = { Game, GameError, BRIDGE_TYPES, referee };

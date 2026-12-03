@@ -8,11 +8,12 @@
   const ERKAM_MS = 20000;
   const TEAM_WINDOW_MS = 20000; // takım modunda köprüye itiraz süresi (takımlar sıralarından karar verir)
   const TEAM_VOTE_MS = 60000; // takım modunda öğretmenin köprüye karar verme süresi
+  const TEAM_VERDICT_MS = 25000; // takım modunda akıllı hakemin kararını sınıf okusun, öğretmen isterse değiştirsin
 
   class LocalTable {
-    constructor({ name, teams = null, bots = 3, bonus = true, speed = false }) {
+    constructor({ name, teams = null, bots = 3, bonus = true, speed = false, smartRef = true }) {
       this.handlers = {};
-      this.opts = { bonus, speed };
+      this.opts = { bonus, speed, smartRef };
       this.teamMode = Array.isArray(teams) && teams.length > 1;
       this.members = this.teamMode
         ? teams.map((n, i) => ({ id: 't' + i, name: n, bot: false, role: 'player' }))
@@ -91,7 +92,11 @@
         if (g && g.phase === 'over') this.covered = false;
         // Sınıfta itiraz ve tartışma için daha uzun süre ver.
         const b = g && g.bridge;
-        if (b && !b.challenger && !b.longWindow) {
+        if (b && b.verdict && !b.longVerdict) {
+          b.longVerdict = true;
+          b.deadline = Date.now() + TEAM_VERDICT_MS;
+        }
+        if (b && !b.verdict && !b.challenger && !b.longWindow) {
           b.longWindow = true;
           b.deadline = Date.now() + TEAM_WINDOW_MS;
         }
@@ -131,7 +136,7 @@
         if (evt === 'uncover') return this.uncover();
         if (evt === 'chat') return this.fire('chat', { name: this.members[0].name, text: String(a).slice(0, 200), t: Date.now() });
         if (evt !== 'act' || !g) return;
-        if (this.covered && a.type !== 'challenge' && a.type !== 'referee') return;
+        if (this.covered && !['challenge', 'referee', 'verdictOk'].includes(a.type)) return;
         // Takım modunda itiraz eden takım düğmeden seçilir; diğer hamleler sırası gelen takımındır.
         const id = this.teamMode && a.as && this.humans.includes(a.as) ? a.as : this.viewer;
         switch (a.type) {
@@ -149,6 +154,7 @@
             if (!this.teamMode) return;
             g.refereeDecide(!!a.valid);
             break;
+          case 'verdictOk': g.acceptVerdict(); break;
           default: return;
         }
       } catch (e) {

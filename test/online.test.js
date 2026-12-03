@@ -28,6 +28,11 @@ const ok = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.ex
   B.s.emit('start');
   await wait(200);
   ok(B.errs.some((e) => /kurucu/.test(e)), 'kurucu olmayan başlatamaz');
+  ok(A.state.room.opts.smartRef === true, 'akıllı hakem varsayılan açık');
+  // Oylama akışını denemek için akıllı hakemi kapat
+  A.s.emit('setOpts', { bonus: true, speed: false, smartRef: false });
+  await wait(200);
+  ok(A.state.room.opts.smartRef === false, 'kurucu akıllı hakemi kapatabildi');
   A.s.emit('start');
   await wait(300);
   ok(!!A.state.game, 'oyun başladı');

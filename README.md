@@ -92,6 +92,9 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
 - Ana menü: botlarla oyna, arkadaşlarla oyna, kart albümü, kurallar, ayarlar.
 - Tahta modu (Ayarlar, `/tahta` ya da `/oyna?tahta=1`): akıllı tahta ve projeksiyon için yazı, kart ve düğmeleri büyütür. `?tahta=0` kapatır.
 - Botlarla oyun cihazın içinde çalışır; botlar köprülere ara sıra “Senet göster!” der.
+- Akıllı hakem (`referee.js`): köprü cümlesini internetsiz değerlendirir (tarih sırası, yazılan yıl/yaş, ortak
+  kişi/yer, bilinen sebep-sonuç bağları) ve gerekçesini yazar. Odada/masada `smartRef` ayarıyla açılır (varsayılan açık);
+  takım modunda ve öğretmen-hakemli odada öğretmen kararı değiştirebilir. Test: `node test/referee.test.js`.
 - Öğretici notlar: `cards.js` içindeki `INFO` (sayı kartları) ve `KIND_INFO` (özel kartlar) her kartın Siyer’deki
   karşılığını ve zamanını tutar. Masada Açık Yol’un yanında, köprü penceresinde ve albümde görünür.
   `questions.json`daki her sorunun `exp` açıklaması cevaptan sonra herkese gösterilir (takım perdesinin de üstünde).

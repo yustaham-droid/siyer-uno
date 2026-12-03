@@ -293,3 +293,17 @@ html.board .learn { width: min(900px, 80vw); padding: 22px 26px; }
 html.board .learn-a { font-size: 1.6rem; }
 html.board .learn-x, html.board .learn-q { font-size: 1.15rem; }
 html.board .bridge-when { font-size: 1rem; }
+
+/* --- Akıllı hakem --- */
+.verdict { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; margin: 2px 0 10px; padding: 10px 12px; border-radius: 8px; border-left: 4px solid; }
+.verdict.ok { border-color: #2f7a3d; background: oklch(0.6 0.1 145 / 0.12); }
+.verdict.no { border-color: var(--accent); background: oklch(0.6 0.15 25 / 0.1); }
+.verdict b { font-size: 1rem; }
+.verdict.ok b { color: #2f7a3d; }
+.verdict.no b { color: var(--accent); }
+.verdict span { line-height: 1.4; }
+.verdict .tip { color: var(--ink-2); font-size: 0.9em; }
+.hints { margin: 8px 0 4px; padding: 10px 12px; border-radius: 8px; background: oklch(0.82 0.09 75 / 0.18); }
+.hints.hidden { display: none; }
+.hints p { margin: 0 0 4px; font-size: 0.9rem; line-height: 1.4; }
+html.board .verdict { font-size: 1.1rem; }

@@ -15,8 +15,8 @@ Date.now = () => T;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (m) => console.log('ok -', m);
 
-async function playOne(seed, { teams, bots }) {
-  const t = new window.LocalTable({ teams, bots, bonus: true });
+async function playOne(seed, { teams, bots, smartRef = false }) {
+  const t = new window.LocalTable({ teams, bots, bonus: true, smartRef });
   clearInterval(t.timer); // saati biz ilerletiyoruz
   let st = null;
   const errors = [];
@@ -35,7 +35,7 @@ async function playOne(seed, { teams, bots }) {
 
   let rnd = seed;
   const r = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
-  let covers = 0, challenges = 0, rulings = 0, steps = 0;
+  let covers = 0, challenges = 0, rulings = 0, verdicts = 0, steps = 0;
   let lastViewer = st.me.id;
 
   while (st.game.phase !== 'over' && steps < 20000) {
@@ -53,6 +53,18 @@ async function playOne(seed, { teams, bots }) {
       continue;
     }
     if (g.phase === 'bridge' && g.bridge) {
+      assert.strictEqual(!!g.bridge.verdict, smartRef, 'akıllı hakem kararı ' + (smartRef ? 'yok' : 'olmamalı'));
+      if (g.bridge.verdict) {
+        verdicts++;
+        assert(g.bridge.verdict.reason, 'hakem gerekçe yazmadı');
+        assert(g.bridge.deadline - T >= 24000, 'takım modunda hakem kararını okuma süresi uzamadı');
+        const x = r();
+        if (x < 0.4) t.emit('act', { type: 'verdictOk' });
+        else if (x < 0.7) { t.emit('act', { type: 'referee', valid: r() < 0.5 }); rulings++; }
+        else { T += 26000; t.tick(); }
+        assert(st.game.phase !== 'bridge' || st.game.bridge.card.id !== g.bridge.card.id, 'hakem kararı uygulanmadı');
+        continue;
+      }
       if (!g.bridge.challenger && r() < 0.5) {
         const other = st.room.teams.find((id) => id !== g.bridge.pid);
         t.emit('act', { type: 'challenge', as: other });
@@ -97,20 +109,22 @@ async function playOne(seed, { teams, bots }) {
   assert.strictEqual(st.game.phase, 'over', `el bitmedi (${steps} adım)`);
   assert(!st.room.cover, 'el bitince perde kalkmalı');
   assert(st.room.members.some((m) => m.wins === 1), 'kazanan puan almadı');
-  return { covers, challenges, rulings, errors };
+  return { covers, challenges, rulings, verdicts, errors };
 }
 
 (async () => {
-  let covers = 0, challenges = 0, rulings = 0;
+  let covers = 0, challenges = 0, rulings = 0, verdicts = 0;
   const shapes = [{ teams: ['A Takımı', 'B Takımı'], bots: 0 }, { teams: ['1. Takım', '2. Takım', '3. Takım', '4. Takım'], bots: 1 }, { teams: ['K', 'M', 'Y', 'S', 'T', 'R'], bots: 2 }];
   for (let i = 0; i < 150; i++) {
-    const res = await playOne(1000 + i * 7919, shapes[i % shapes.length]);
+    const res = await playOne(1000 + i * 7919, { ...shapes[i % shapes.length], smartRef: i % 2 === 1 });
     covers += res.covers;
     challenges += res.challenges;
     rulings += res.rulings;
+    verdicts += res.verdicts;
   }
-  ok(`150 takım eli bitti (perde ${covers}, itiraz ${challenges}, öğretmen kararı ${rulings})`);
+  ok(`150 takım eli bitti (perde ${covers}, itiraz ${challenges}, öğretmen kararı ${rulings}, akıllı hakem ${verdicts})`);
   assert(challenges > 0 && rulings > 0, 'köprü itirazı hiç denenmedi');
+  assert(verdicts > 0, 'akıllı hakem hiç denenmedi');
 
   // Tek kişilik botlu masa eskisi gibi: perde yok, oyuncu "me".
   const solo = new window.LocalTable({ name: 'Ali', bots: 2 });

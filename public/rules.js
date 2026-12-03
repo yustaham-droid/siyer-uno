@@ -19,7 +19,8 @@ window.RULES_HTML = `
 
 <h3>Siyer Köprüsü</h3>
 <p>Renkli kartın Açık Yol'a uymuyorsa çekmek zorunda değilsin. Karta tıkla, iki kartı bağlayan tek bir tarihî cümle yaz ve oyna. Cümle üç türden biri olmalı: kronoloji (“Bundan sonra şu olay yaşandı.”), sebep-sonuç (“Bu olay şunun yaşanmasına yol açtı.”) ya da ortak kişi/mekân (“İkisi de aynı kişiyle/yerle ilgili.”).</p>
-<p>Köprüye inanmayan 8 saniye içinde “Senet göster!” der. Odada öğretmen-hakem varsa ya da tahtada takımlarla oynanıyorsa kararı öğretmen verir (tahtada itiraz süresi 20 saniye), yoksa diğer oyuncular oylar; oylar eşitse köprü geçer. Köprü geçersizse kart sahibinin eline döner ve 2 kart çeker. Geçerliyse itiraz eden 1 kart çeker.</p>
+<p><b>Akıllı hakem</b> açıksa (ayarlarda) her köprüyü bilgisayar hemen değerlendirir: tarihlerin sırasını, iki kartın ortak kişi ya da yerini ve bilinen sebep-sonuç bağlarını kontrol eder, kararının nedenini yazar. Tahtada ve öğretmen-hakemli odalarda öğretmen bu kararı değiştirebilir. Bağ bulamazsan köprü penceresindeki “ipucu” düğmesi iki kartın tarihlerini ve ortak noktalarını gösterir. Ceza beklerken ya da kart çektikten sonra köprü kurulamaz.</p>
+<p>Akıllı hakem kapalıysa köprüye inanmayan 8 saniye içinde “Senet göster!” der. Odada öğretmen-hakem varsa ya da tahtada takımlarla oynanıyorsa kararı öğretmen verir (tahtada itiraz süresi 20 saniye), yoksa diğer oyuncular oylar; oylar eşitse köprü geçer. Köprü geçersizse kart sahibinin eline döner ve 2 kart çeker. Geçerliyse itiraz eden 1 kart çeker.</p>
 
 <h3>Klasik özel kartlar</h3>
 <table>

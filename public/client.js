@@ -156,8 +156,10 @@
          <button data-k="common">Ortak kişi ya da mekân <span class="hint">“İkisi de aynı kişiyle/yerle ilgili.”</span></button>
        </div>
        <p><textarea id="btext" maxlength="240" placeholder="ör. Fil Vakası'nın yaşandığı yıl Peygamberimiz Mekke'de doğdu."></textarea></p>
+       <div class="row"><button class="btn small" id="bhint">Köprü bulamıyorum, ipucu ver</button></div>
+       <div id="bhints" class="hints hidden"></div>
        <div class="row"><button class="btn primary" id="bsend">Köprüyü kur, kartı oyna</button></div>
-       <p class="muted small">Diğerlerinin “Senet göster!” demek için ${S && S.room.teams ? 20 : 8} saniyesi var. Köprü geçersiz sayılırsa kartın eline döner ve 2 kart çekersin.</p>`,
+       <p class="muted small">${S && S.room.opts && S.room.opts.smartRef ? 'Akıllı hakem köprünü hemen değerlendirecek: tarihleri, kişileri ve sebepleri kontrol eder.' : `Diğerlerinin “Senet göster!” demek için ${S && S.room.teams ? 20 : 8} saniyesi var.`} Köprü geçersiz sayılırsa kartın eline döner ve 2 kart çekersin.</p>`,
       (box, done) => {
         let k = null;
         box.querySelectorAll('[data-k]').forEach(
@@ -167,6 +169,12 @@
               box.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('sel', x === b));
             })
         );
+        box.querySelector('#bhint').onclick = () => {
+          const h = window.SiyerReferee.hints(S.game.top, card);
+          const el = box.querySelector('#bhints');
+          el.innerHTML = h.map((x) => `<p>${esc(x)}</p>`).join('') + '<p class="muted small">Bu bilgilerle kendi cümleni yaz.</p>';
+          el.classList.remove('hidden');
+        };
         box.querySelector('#bsend').onclick = () => {
           const text = box.querySelector('#btext').value.trim();
           if (!k) return toast('Köprü türünü seç.', true);
@@ -220,12 +228,14 @@
     if (!isApp) history.replaceState(null, '', location.pathname);
     show('menu');
   }
-  function startLocal({ bots, bonus, speed, teams = null }) {
+  const smartPref = () => localStorage.getItem('siyeruno:smartRef') !== '0';
+  function startLocal({ bots, bonus, speed, teams = null, smartRef = smartPref() }) {
+    localStorage.setItem('siyeruno:smartRef', smartRef ? '1' : '0');
     if (mode === 'online' && socket) socket.emit('leave');
     if (net && mode === 'local') net.close();
     chats = [];
     mode = 'local';
-    net = new window.LocalTable({ name: getStoredName() || 'Sen', teams, bots, bonus, speed });
+    net = new window.LocalTable({ name: getStoredName() || 'Sen', teams, bots, bonus, speed, smartRef });
     bindCommon(net);
     net.on('exit', leaveTable);
   }
@@ -286,6 +296,7 @@
        <div class="settings">
          <label class="check"><input type="checkbox" id="bBonus" checked /> Bonus kartlar</label>
          <label class="check"><input type="checkbox" id="bSpeed" /> Hız Modu: her hamleye 10 saniye</label>
+         <label class="check"><input type="checkbox" id="bSmart" ${smartPref() ? 'checked' : ''} /> Akıllı hakem: köprülere bilgisayar karar versin, nedenini açıklasın</label>
        </div>
        <div class="row"><button class="btn primary" id="bGo">Masaya otur</button></div>`,
       (box, done) => {
@@ -298,7 +309,7 @@
           if (nm) localStorage.setItem('siyeruno:name', nm);
           localStorage.setItem('siyeruno:bots', bots);
           renderHello();
-          done({ bots, bonus: box.querySelector('#bBonus').checked, speed: box.querySelector('#bSpeed').checked });
+          done({ bots, bonus: box.querySelector('#bBonus').checked, speed: box.querySelector('#bSpeed').checked, smartRef: box.querySelector('#bSmart').checked });
         };
       },
       { closeLabel: 'Vazgeç' }
@@ -315,13 +326,14 @@
     const names = Array.from({ length: 6 }, (_, i) => saved[i] || `${i + 1}. Takım`);
     ask(
       `<h3>Tahtada takımlarla</h3>
-       <p class="muted small" style="margin:0">Sınıfı takımlara ayır. Sırası gelen takım tahtaya gelir, kartlarını açar ve oynar. Köprü itirazlarına sen karar verirsin.</p>
+       <p class="muted small" style="margin:0">Sınıfı takımlara ayır. Sırası gelen takım tahtaya gelir, kartlarını açar ve oynar. Köprülere akıllı hakem karar verir, sen istersen değiştirirsin.</p>
        <p class="muted small" style="margin:16px 0 0">Takım sayısı</p>
        <div class="seg" id="tSeg">${[2, 3, 4, 5, 6].map((n) => `<button data-n="${n}" class="${n === count ? 'sel' : ''}">${n}</button>`).join('')}</div>
        <div class="team-names" id="tNames"></div>
        <p class="muted small" style="margin:16px 0 0">Takımlara ek olarak bot</p>
        <div class="seg" id="tBots"></div>
-       <div class="settings"><label class="check"><input type="checkbox" id="tBonus" checked /> Bonus kartlar</label></div>
+       <div class="settings"><label class="check"><input type="checkbox" id="tBonus" checked /> Bonus kartlar</label>
+         <label class="check"><input type="checkbox" id="tSmart" ${smartPref() ? 'checked' : ''} /> Akıllı hakem: köprüye bilgisayar karar versin, sen istersen değiştir</label></div>
        <div class="row"><button class="btn primary" id="tGo">Oyunu başlat</button></div>`,
       (box, done) => {
         const keep = () => box.querySelectorAll('#tNames input').forEach((inp, i) => (names[i] = inp.value));
@@ -351,7 +363,7 @@
           if (new Set(teams).size !== teams.length) return toast('Takım adları birbirinden farklı olmalı.', true);
           localStorage.setItem('siyeruno:teams', JSON.stringify(teams));
           localStorage.setItem('siyeruno:teamBots', bots);
-          done({ teams, bots, bonus: box.querySelector('#tBonus').checked, speed: false });
+          done({ teams, bots, bonus: box.querySelector('#tBonus').checked, speed: false, smartRef: box.querySelector('#tSmart').checked });
         };
       },
       { closeLabel: 'Vazgeç' }
@@ -521,7 +533,8 @@
   };
   $('#addBot').onclick = () => send('addBot');
   $('#startBtn').onclick = () => send('start');
-  const sendOpts = () => send('setOpts', { bonus: $('#optBonus').checked, speed: $('#optSpeed').checked });
+  const sendOpts = () => send('setOpts', { bonus: $('#optBonus').checked, speed: $('#optSpeed').checked, smartRef: $('#optSmart').checked });
+  $('#optSmart').onchange = sendOpts;
   $('#optBonus').onchange = sendOpts;
   $('#optSpeed').onchange = sendOpts;
   $('#leaveLobby').onclick = leaveTable;
@@ -552,6 +565,8 @@
     $('#hostControls').classList.toggle('hidden', !host);
     $('#optBonus').checked = r.opts.bonus;
     $('#optSpeed').checked = r.opts.speed;
+    $('#optSmart').checked = !!r.opts.smartRef;
+    $('#optSmart').disabled = !host;
     $('#optBonus').disabled = $('#optSpeed').disabled = !host;
     $('#startBtn').classList.toggle('hidden', !host);
     $('#waitHost').classList.toggle('hidden', host);
@@ -574,8 +589,8 @@
       return act({ type: 'play', cardId: c.id, bridge: br });
     }
     if (g.cur !== S.me.id) return toast('Sıra sende değil.');
-    if (g.pending.amount > 0) return toast(`Sende ${g.pending.amount} kartlık ceza bekliyor. Üstüne +2/+4 koy, Mekke'nin Fethi ya da Hılm Kalkanı oyna, ya da cezayı al.`);
-    if (g.drawnCardId) return toast('Çektikten sonra yalnızca çektiğin kartı oynayabilirsin.');
+    if (g.pending.amount > 0) return toast(`Sende ${g.pending.amount} kartlık ceza bekliyor. Üstüne +2/+4 koy, Mekke'nin Fethi ya da Hılm Kalkanı oyna, ya da cezayı al. Ceza beklerken köprü kurulamaz.`);
+    if (g.drawnCardId) return toast('Çektikten sonra yalnızca çektiğin kartı oynayabilirsin. Köprüyü kart çekmeden önce kurmalısın.');
     toast('Bu kart şimdi oynanamaz.');
   }
   function israPair() {
@@ -690,7 +705,7 @@
     let st = '';
     const curName = (g.players.find((p) => p.id === g.cur) || {}).name;
     if (g.phase === 'over') st = `${nameOf(g.winner.id)} eli kazandı.`;
-    else if (g.phase === 'bridge') st = `${nameOf(g.bridge.pid)} köprü kurdu. İtiraz eden var mı?`;
+    else if (g.phase === 'bridge') st = g.bridge.verdict ? `${nameOf(g.bridge.pid)} köprü kurdu. Akıllı hakem karar verdi.` : `${nameOf(g.bridge.pid)} köprü kurdu. İtiraz eden var mı?`;
     else if (g.phase === 'quiz') st = g.quiz.pid === myId ? 'Soruyu cevapla.' : `${nameOf(g.quiz.pid)} bir soruyu cevaplıyor.`;
     else if (g.phase === 'erkam') st = g.erkam.pid === myId ? "Erkam'ın Evi'nden bir kart seç." : `${nameOf(g.erkam.pid)} Erkam'ın Evi'nden kart seçiyor.`;
     else if (myTurn) {
@@ -702,7 +717,7 @@
     $('#status').classList.toggle('mine', myTurn || !!(g.quiz && g.quiz.pid === myId));
 
     timerSpec = null;
-    if (g.phase === 'bridge') timerSpec = { deadline: g.bridge.deadline, total: S.room.teams ? (g.bridge.challenger ? 60000 : 20000) : g.bridge.challenger ? 20000 : 8000 };
+    if (g.phase === 'bridge') timerSpec = { deadline: g.bridge.deadline, total: g.bridge.verdict ? (S.room.teams ? 25000 : 7000) : S.room.teams ? (g.bridge.challenger ? 60000 : 20000) : g.bridge.challenger ? 20000 : 8000 };
     else if (g.phase === 'quiz') timerSpec = { deadline: g.quiz.deadline, total: 25000 };
     else if (g.phase === 'erkam') timerSpec = { deadline: g.erkam.deadline, total: 20000 };
     else if (g.turnDeadline) timerSpec = { deadline: g.turnDeadline, total: 10000 };
@@ -718,7 +733,7 @@
     hand.innerHTML = g.hand
       .map((c) => cardHTML(c, `${c.playable ? 'play' : c.bridgeable ? 'bridge' : 'dim'} ${g.drawnCardId === c.id ? 'drawn' : ''}`, `data-id="${c.id}"`))
       .join('');
-    $('#handHint').textContent = myTurn && g.hand.some((c) => c.bridgeable) ? 'Uymayan renkli bir kartı, iki kartı bağlayan bir cümleyle (Siyer Köprüsü) oynayabilirsin.' : '';
+    $('#handHint').textContent = myTurn && g.hand.some((c) => c.bridgeable) ? 'Uymayan renkli bir kartı, iki kartı bağlayan bir cümleyle (Siyer Köprüsü) oynayabilirsin. Bağ bulamazsan köprü penceresinde ipucu iste.' : '';
 
     const draw = $('#drawBtn');
     draw.textContent = g.pending.amount && myTurn ? `Cezayı al (${g.pending.amount} kart)` : 'Kart çek';
@@ -770,7 +785,15 @@
     const b = g.bridge;
     const myId = S.me.id;
     let actions = '';
-    if (!b.challenger) {
+    const canOverride = S.room.teams || S.me.role === 'teacher';
+    if (b.verdict) {
+      const v = b.verdict;
+      actions = `<div class="verdict ${v.ok ? 'ok' : 'no'}"><b>Akıllı hakem: ${v.ok ? 'Geçerli' : 'Geçersiz'}</b><span>${esc(v.reason)}</span>${v.tip ? `<span class="tip">${esc(v.tip)}</span>` : ''}</div>`;
+      const btns = [];
+      if (S.room.local || canOverride) btns.push(`<button class="btn primary" data-a="${S.room.local ? 'vok' : v.ok ? 'ref1' : 'ref0'}">Devam</button>`);
+      if (canOverride) btns.push(`<button class="btn" data-a="${v.ok ? 'ref0' : 'ref1'}">Öğretmen: ${v.ok ? 'geçersiz say' : 'geçerli say'}</button>`);
+      actions += btns.length ? `<div class="row">${btns.join('')}</div>` : '<span class="muted">Karar birkaç saniye içinde uygulanacak.</span>';
+    } else if (!b.challenger) {
       if (S.room.teams) {
         // Tahtada her takımın kendi itiraz düğmesi var.
         const others = S.room.teams.filter((id) => id !== b.pid);
@@ -784,7 +807,7 @@
       else if (!b.referee && b.voters.includes(myId) && !(myId in b.votes)) actions = '<button class="btn primary" data-a="v1">Geçerli</button><button class="btn" data-a="v0">Geçersiz</button>';
       actions = info + '<div class="row">' + actions + '</div>';
     }
-    const key = JSON.stringify([b.pid, b.card.id, b.challenger, b.votes, S.me.role]);
+    const key = JSON.stringify([b.pid, b.card.id, b.challenger, b.votes, S.me.role, b.verdict && b.verdict.reason]);
     if (ban.dataset.k !== key) {
       ban.dataset.k = key;
       ban.innerHTML = `${cardHTML(b.card)}<div class="txt"><div class="who"><b>${esc(nameOf(b.pid))}</b>, ${esc(label(g.top))} kartına köprü kurdu (${esc(b.typeName.toLowerCase())})</div><blockquote>${esc(b.text)}</blockquote>${bridgeWhen(g.top, b.card)}<div class="row">${actions}</div></div>`;
@@ -792,7 +815,8 @@
         (x) =>
           (x.onclick = () => {
             const a = x.dataset.a;
-            if (a === 'challenge') act({ type: 'challenge' });
+            if (a === 'vok') act({ type: 'verdictOk' });
+            else if (a === 'challenge') act({ type: 'challenge' });
             else if (a.startsWith('ch:')) act({ type: 'challenge', as: a.slice(3) });
             else if (a.startsWith('ref')) act({ type: 'referee', valid: a === 'ref1' });
             else act({ type: 'vote', valid: a === 'v1' });

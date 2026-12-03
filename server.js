@@ -115,7 +115,7 @@ io.on('connection', (socket) => {
   socket.on('create', ({ name, teacher }) => {
     const code = newCode();
     const m = { id: rid(), token: rid() + rid(), name: cleanName(name), bot: false, role: teacher ? 'teacher' : 'player' };
-    const room = { code, hostId: m.id, members: [m], opts: { bonus: true, speed: false }, game: null, scores: {}, lastActive: Date.now() };
+    const room = { code, hostId: m.id, members: [m], opts: { bonus: true, speed: false, smartRef: true }, game: null, scores: {}, lastActive: Date.now() };
     rooms.set(code, room);
     attach(room, m);
   });
@@ -174,7 +174,7 @@ io.on('connection', (socket) => {
 
   socket.on('setOpts', hostOnly((room, _m, opts) => {
     if (inPlay(room)) throw new Error('Oyun sürerken değiştirilemez.');
-    room.opts = { bonus: !!opts.bonus, speed: !!opts.speed };
+    room.opts = { bonus: !!opts.bonus, speed: !!opts.speed, smartRef: !!opts.smartRef };
   }));
 
   socket.on('start', hostOnly((room) => {

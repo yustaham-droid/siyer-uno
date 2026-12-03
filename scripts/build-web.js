@@ -1,5 +1,5 @@
 // Tarayıcı/uygulama için gerekenleri public/ altına üretir:
-//  - public/engine.js : cards.js + questions.json + game.js (çevrimdışı bot modu için)
+//  - public/engine.js : cards.js + questions.json + referee.js + game.js (çevrimdışı bot modu için)
 //  - public/vendor/socket.io.min.js : çevrimiçi mod istemcisi
 // Çalıştır: npm run build
 const fs = require('fs');
@@ -11,6 +11,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const mods = {
   './cards': read('cards.js'),
   './questions.json': 'module.exports = ' + read('questions.json').trim() + ';',
+  './referee': read('referee.js'),
   './game': read('game.js'),
 };
 let out = '/* Otomatik üretildi: scripts/build-web.js. Elle düzenlemeyin. */\n(function () {\n  var defs = {};\n';
@@ -26,6 +27,7 @@ out += `  var cache = {};
   }
   window.SiyerEngine = req('./game');
   window.SiyerCards = req('./cards');
+  window.SiyerReferee = req('./referee');
 })();
 `;
 fs.writeFileSync(path.join(root, 'public', 'engine.js'), out);

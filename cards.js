@@ -95,7 +95,7 @@ const INFO = {
 
   // Mavi, Emanet Kuşağı: gençlik ve ticaret
   'El-Emin': { when: 'gençlik yılları', text: '“Güvenilir kişi” demektir. Mekkeliler doğruluğu yüzünden ona bu adı verdi. Ona inanmayanlar bile değerli eşyalarını ona emanet ederdi. Hicret gecesi emanetleri sahiplerine vermesi için Hz. Ali’yi bıraktı.' },
-  "Hılfü'l-Fudûl": { when: 'yaklaşık 20 yaş', text: '“Erdemliler Yemini.” Malı alınıp parası ödenmeyen bir yabancı tüccar için Mekke’nin bazı büyükleri toplandı. Kim olursa olsun haksızlığa uğrayanı koruyacaklarına yemin ettiler. Peygamberimiz de oradaydı ve peygamberlikten sonra “Yine çağrılsam yine katılırım” dedi.' },
+  "Hılfü'l-Fudûl": { when: '580’li yıllar', text: '“Erdemliler Yemini.” Malı alınıp parası ödenmeyen bir yabancı tüccar için Mekke’nin bazı büyükleri Abdullah bin Cüdan’ın evinde toplandı. Kim olursa olsun haksızlığa uğrayanı koruyacaklarına yemin ettiler. Peygamberimiz de oradaydı ve peygamberlikten sonra “Yine çağrılsam yine katılırım” dedi.' },
   "Hacerü'l-Esved": { when: '35 yaş', text: 'Kâbe’nin bir köşesine yerleştirilmiş siyah taş. Kâbe’nin etrafında dönme (tavaf) bu köşeden başlar. Kâbe onarılırken taşı kimin yerine koyacağı tartışma çıkardı.' },
   'Hatice ile Ticaret': { when: '25 yaş', text: 'Hz. Hatice, Mekke’nin saygın bir tüccarıydı. Peygamberimizin dürüstlüğünü duyunca kervanını ona emanet etti. Peygamberimiz yardımcısı Meysere ile Şam’a gitti ve kazançla döndü.' },
   'Hz. Hatice ile Evlilik': { when: '25 yaş', text: 'Meysere’nin anlattıklarından etkilenen Hz. Hatice evlenmeyi teklif etti. Mutlu evlilikleri 25 yıl sürdü. Hz. Fâtıma dahil altı çocukları oldu.' },
@@ -118,33 +118,33 @@ const INFO = {
   'Zeyd b. Hârise': { when: '610', text: 'Küçükken kaçırılıp köle olarak satıldı, Hz. Hatice onu Peygamberimize verdi. Babası onu almaya gelince Zeyd, Peygamberimizin yanında kalmayı seçti. Peygamberimiz onu özgür bırakıp evlat edindi. Azatlılar arasında ilk iman eden odur.' },
 
   // Sarı, Sabır Kuşağı: zorluklar ve hazırlık
-  'Boykot': { when: '617-619', text: 'Kureyş, Hâşimoğullarıyla alışverişi, evlenmeyi ve konuşmayı yasaklayan bir anlaşma yazıp Kâbe’ye astı. Boykot üç yıl sürdü, Müslümanlar açlık çekti. Sonunda anlaşma kâğıdını güvelerin yediği görüldü.' },
+  'Boykot': { when: '616-619', text: 'Kureyş, Hâşimoğullarıyla alışverişi, evlenmeyi ve konuşmayı yasaklayan bir anlaşma yazıp Kâbe’ye astı. Boykot üç yıl sürdü (616-619), Müslümanlar açlık çekti. Sonunda anlaşma kâğıdını güvelerin yediği görüldü.' },
   'Habeşistan Hicreti': { when: '615', text: 'Eziyetler artınca Peygamberimiz bazı Müslümanlara, adaletli bir kral olan Necâşî’nin ülkesine gitmelerini söyledi. Hz. Osman ve eşi Rukiye de bu ilk kafiledeydi. İslam tarihinin ilk hicretidir.' },
-  'Hüzün Yılı': { when: '619', text: 'Boykottan hemen sonra amcası Ebu Talib ve eşi Hz. Hatice kısa arayla vefat etti. Peygamberimiz en büyük destekçisini ve en yakın dostunu kaybettiği bu yıla Hüzün Yılı denir.' },
-  'Tâif Yolculuğu': { when: '619', text: 'Peygamberimiz Zeyd b. Hârise ile Tâif’e gidip halkı İslam’a çağırdı. Kabul etmediler, arkasından taş attırdılar. Peygamberimiz yine de beddua etmedi, onların soyundan iman edenler çıkması için dua etti.' },
+  'Hüzün Yılı': { when: '620', text: 'Boykottan kısa süre sonra eşi Hz. Hatice ve amcası Ebu Talib yaklaşık bir ay arayla vefat etti. Peygamberimiz en büyük destekçisini ve en yakın dostunu kaybettiği bu yıla Hüzün Yılı denir.' },
+  'Tâif Yolculuğu': { when: '620', text: 'Peygamberimiz Zeyd b. Hârise ile Tâif’e gidip halkı İslam’a çağırdı. Kabul etmediler, arkasından taş attırdılar. Peygamberimiz yine de beddua etmedi, onların soyundan iman edenler çıkması için dua etti.' },
   'Akabe Biatları': { when: '621-622', text: 'Mina’daki Akabe denen yerde Yesribli (Medineli) Müslümanlar Peygamberimize iki kez söz verdi. Bu sözler Hicret’in yolunu açtı.' },
-  "Şi'b-i Ebî Tâlib": { when: '617-619', text: 'Mekke’de Ebu Talib’e ait bir vadi mahallesi. Boykot yıllarında Hâşimoğulları burada kaldı. Yiyecek bulamayınca ağaç yaprağı yedikleri oldu. Bazı iyi kalpli Mekkeliler gizlice yiyecek getirdi.' },
-  "Cafer'in Habeşistan'a Gidişi": { when: '615-616', text: 'Hz. Ali’nin ağabeyi Cafer b. Ebû Tâlib, Kureyş elçileri Müslümanları geri isteyince Necâşî’nin karşısında konuştu. İslam’ın doğruluğu ve iyiliği öğrettiğini anlattı, Meryem Sûresi’nden okudu. Necâşî Müslümanları korudu.' },
-  'Addas': { when: '619', text: 'Tâif’te bir bağda çalışan Hristiyan köle. Yorgun düşen Peygamberimize bir tabak üzüm getirdi. Peygamberimizin “Bismillah” dediğini ve Yunus Peygamber’i tanıdığını görünce iman etti.' },
+  "Şi'b-i Ebî Tâlib": { when: '616-619', text: 'Mekke’de Ebu Talib’e ait bir vadi mahallesi. Boykot yıllarında Hâşimoğulları burada kaldı. Yiyecek bulamayınca ağaç yaprağı yedikleri oldu. Bazı iyi kalpli Mekkeliler gizlice yiyecek getirdi.' },
+  "Cafer'in Habeşistan'a Gidişi": { when: '616', text: 'Hz. Ali’nin ağabeyi Cafer b. Ebû Tâlib, Kureyş elçileri Müslümanları geri isteyince Necâşî’nin karşısında konuştu. İslam’ın doğruluğu ve iyiliği öğrettiğini anlattı, Meryem Sûresi’nden okudu. Necâşî Müslümanları korudu.' },
+  'Addas': { when: '620', text: 'Tâif’te bir bağda çalışan Hristiyan köle. Yorgun düşen Peygamberimize bir tabak üzüm getirdi. Peygamberimizin “Bismillah” dediğini ve Yunus Peygamber’i tanıdığını görünce iman etti.' },
   'Birinci Akabe Biatı': { when: '621', text: 'Yesrib’den gelen 12 kişi Allah’a ortak koşmamak, hırsızlık yapmamak, yalan söylememek üzere söz verdi. Peygamberimiz onlara öğretmen olarak Mus‘ab b. Umeyr’i gönderdi.' },
   'İkinci Akabe Biatı': { when: '622', text: 'Ertesi yıl 70’ten fazla Medineli geldi. Peygamberimizi Medine’ye davet edip onu canları gibi koruyacaklarına söz verdiler. Bundan sonra Hicret başladı.' },
 };
 
 // Sayı dışındaki kartların Siyer'deki karşılığı (rehberdeki anlamlarından).
 const KIND_INFO = {
-  plus2: { text: 'Tefekkür derin düşünmek demektir. Peygamberimiz Hira Mağarası’nda günlerce yaratılışı düşünürdü. Kur’an da insanları göklere ve yere bakıp düşünmeye çağırır.' },
-  skip: { text: 'Peygamberimiz gençliğinde biriyle alışveriş yaptı. Adam “Burada bekle, geliyorum” deyip unuttu. Üç gün sonra geldiğinde onu aynı yerde buldu. Peygamberimiz “Üç gündür seni bekliyorum” dedi. Verilen söze vefa böyle olur.' },
+  plus2: { when: '40 yaşına doğru', text: 'Tefekkür derin düşünmek demektir. Peygamberimiz Hira Mağarası’nda günlerce yaratılışı düşünürdü. Kur’an da insanları göklere ve yere bakıp düşünmeye çağırır.' },
+  skip: { when: 'gençlik yılları', text: 'Peygamberimiz gençliğinde Abdullah bin Ebu Hamsa ile alışveriş yaptı. Adam “Burada bekle, geliyorum” deyip unuttu. Üç gün sonra geldiğinde onu aynı yerde buldu. Peygamberimiz “Üç gündür seni bekliyorum” dedi. Verilen söze vefa böyle olur.' },
   reverse: { when: '622', text: 'Peygamberimiz Hz. Ebû Bekir ile Mekke’den Medine’ye göç etti. Takipçileri şaşırtmak için önce ters yöne, güneydeki Sevr Mağarası’na gidip üç gün saklandılar. Hicret, Hicrî takvimin başlangıcıdır.' },
   wild: { when: '35 yaş', text: 'Kabileler Hacerü’l-Esved yüzünden savaşın eşiğine gelmişti. Peygamberimiz taşı bir örtüye koyup her kabileye bir ucundan tutturdu. Herkesi memnun eden adil bir çözümdü.' },
-  plus4: { when: 'yaklaşık 20 yaş', text: 'Hılfü’l-Fudûl (Erdemliler Yemini): Mekke’nin bazı büyükleri haksızlığa uğrayan kim olursa olsun onu koruyacaklarına yemin etti. Peygamberimiz de bu yemine katıldı.' },
+  plus4: { when: '580’li yıllar', text: 'Hılfülfudul (580’li yıllar): Abdullah bin Cüdan’ın evinde toplanan Mekke’nin bazı büyükleri haksızlığa uğrayan kim olursa olsun onu koruyacaklarına yemin etti. Peygamberimiz de bu yemine katıldı.' },
   mekke: { when: '630', text: 'Peygamberimiz 10.000 kişilik orduyla Mekke’ye neredeyse savaşmadan girdi. Yıllarca kendisine eziyet edenlere “Bugün size kınama yok, hepiniz serbestsiniz” diyerek genel af ilan etti.' },
   hira: { when: '610', text: 'Hira Mağarası’ndaki tefekkürün sonunda ilk vahiy geldi. Bu kart, düşünüp doğru cevabı bulanı ödüllendirir.' },
-  elemin: { text: 'Mekkeliler Peygamberimize El-Emin (güvenilir) derdi. Ona inanmayanlar bile değerli eşyalarını ona emanet ederdi. Güvenilen insan saklayacak bir şeyi olmayan insandır.' },
-  hilm: { text: 'Hilm, yumuşak huylu olmak ve öfkeye hâkim olmak demektir. Peygamberimiz Tâif’te taşlandığında bile beddua etmedi, kendisine kaba davranana kızmadan karşılık verdi.' },
-  kervan: { text: 'Mekke bir ticaret şehriydi. Kureyş kışın Yemen’e, yazın Şam’a kervan gönderirdi (Kureyş Sûresi). Peygamberimiz de gençliğinde kervanlarla ticaret yaptı.' },
+  elemin: { when: 'gençlik yılları', text: 'Mekkeliler Peygamberimize El-Emin (güvenilir) derdi. Ona inanmayanlar bile değerli eşyalarını ona emanet ederdi. Güvenilen insan saklayacak bir şeyi olmayan insandır.' },
+  hilm: { when: 'her dönem', text: 'Hilm, yumuşak huylu olmak ve öfkeye hâkim olmak demektir. Peygamberimiz Tâif’te taşlandığında bile beddua etmedi, kendisine kaba davranana kızmadan karşılık verdi.' },
+  kervan: { when: 'gençlik yılları', text: 'Mekke bir ticaret şehriydi. Kureyş kışın Yemen’e, yazın Şam’a kervan gönderirdi (Kureyş Sûresi). Peygamberimiz de gençliğinde kervanlarla ticaret yaptı.' },
   erkam: { when: '613 civarı', text: 'İlk Müslümanlar baskıdan korunmak için Erkam’ın evinde gizlice toplanıp Kur’an öğrendi. Hz. Ömer burada Müslüman oldu.' },
-  huzun: { when: '619', text: 'Amcası Ebu Talib ve eşi Hz. Hatice’nin kısa arayla vefat ettiği yıl. Peygamberimiz en büyük destekçisini ve en yakın dostunu kaybetti.' },
-  isra: { when: '620 civarı', text: 'Peygamberimiz bir gece Mekke’deki Mescid-i Haram’dan Kudüs’teki Mescid-i Aksâ’ya götürüldü (İsrâ), oradan göklere yükseldi (Mi‘rac). Beş vakit namaz bu gece farz kılındı. Hüzün Yılı’ndan sonra bir teselliydi.' },
+  huzun: { when: '620', text: 'Amcası Ebu Talib ve eşi Hz. Hatice’nin kısa arayla vefat ettiği yıl. Peygamberimiz en büyük destekçisini ve en yakın dostunu kaybetti.' },
+  isra: { when: '620-621', text: 'Peygamberimiz bir gece Mekke’deki Mescid-i Haram’dan Kudüs’teki Mescid-i Aksâ’ya götürüldü (İsrâ), oradan göklere yükseldi (Mi‘rac). Beş vakit namaz bu gece farz kılındı. Hüzün Yılı’ndan sonra bir teselliydi.' },
 };
 
 const infoFor = (card) => (card ? (card.kind === 'number' ? INFO[card.name] : KIND_INFO[card.kind]) || null : null);
