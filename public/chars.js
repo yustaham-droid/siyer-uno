@@ -1,7 +1,8 @@
-/* Karakterler: oyuncunun masadaki simgesi. Hepsi gölgeli SVG maskotlar (internetsiz çalışır).
-   3B karakter eklemek: public/chars/ klasörüne .glb dosyasını koy ve listeye
-   { id, name, price, desc, model: 'chars/dosya.glb', poster: 'chars/dosya.webp' } ekle.
-   model varsa karakter menüsünde döndürülebilir 3B görünüm açılır; masada poster ya da SVG kullanılır. */
+/* Karakterler: oyuncunun masadaki simgesi.
+   Her karakterin public/chars/ altında üç dosyası var: <id>.webp (yuvarlak simge), <id>-poster.webp
+   (3B yüklenirken görünen resim) ve <id>.glb (karakter menüsündeki döndürülebilir 3B model).
+   Yeni karakter: üç dosyayı koy, listeye { id, name, price, desc, d3: true } ekle.
+   d3 olmayan karakterler aşağıdaki SVG çizimle gösterilir (resim yüklenemezse de SVG'ye dönülür). */
 (() => {
   let uid = 0;
   const eye = (x, y, r, iris = '#2a1a12', ring = null) =>
@@ -132,6 +133,11 @@
     { id: 'baykus', name: 'Bilge Baykuş', price: 900, desc: 'Kampüsün en çalışkan öğrencisi. Kepini hiç çıkarmaz.', draw: DRAW.baykus },
     { id: 'altin-deve', name: 'Altın Deve', price: 1500, legend: true, desc: 'Efsanevi kervanın taçlı lideri. Yalnızca en çok altın biriktirenler alabilir.', draw: () => DRAW.deve(['#fff1b0', '#e8b53a', '#a8741a'], ['#3b2a6e', '#120c2a'], true) },
   ];
+  for (const c of LIST) {
+    c.img = `chars/${c.id}.webp`;
+    c.poster = `chars/${c.id}-poster.webp`;
+    c.model = `chars/${c.id}.glb`;
+  }
   const byId = (id) => LIST.find((c) => c.id === id) || null;
   // Bot ya da karakter seçmemiş oyuncu: adına göre her zaman aynı karakter.
   const forName = (name) => {
@@ -141,8 +147,14 @@
   };
   const avatarHTML = (id, name = '', cls = '') => {
     const c = byId(id) || forName(name);
-    if (c.poster) return `<span class="avatar ${cls}"><img src="${c.poster}" alt="" /></span>`;
-    return `<span class="avatar ${cls}${c.legend ? ' legend' : ''}">${c.draw()}</span>`;
+    const k = `avatar ${cls}${c.legend ? ' legend' : ''}`;
+    if (c.img) return `<span class="${k}" data-av="${c.id}"><img src="${c.img}" alt="" onerror="SiyerChars.fallback(this)" /></span>`;
+    return `<span class="${k}">${c.draw()}</span>`;
   };
-  window.SiyerChars = { LIST, byId, forName, avatarHTML };
+  // Resim açılamazsa (ör. eksik dosya) SVG çizime dön.
+  const fallback = (img) => {
+    const c = byId(img.parentNode && img.parentNode.dataset.av);
+    if (c) img.outerHTML = c.draw();
+  };
+  window.SiyerChars = { LIST, byId, forName, avatarHTML, fallback };
 })();

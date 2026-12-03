@@ -111,9 +111,10 @@ Sitedeki oyun ekran görüntüleri sunucu açıkken Chrome ile çekildi (`/oyna?
 - Soru üretici (`quizgen.js`): kartların hikâye ve tarihlerinden “hangisi önce”, “ne zaman”, “hangi kartın
   hikâyesi” soruları üretir; `questions.json`daki 189 sorunun yanına yüzlerce soru ekler.
 - Altın, seviye, kupa ligi ve kupa dolabı (`public/profile.js`): cihazda `localStorage`'da saklanır.
-- Karakterler (`public/chars.js`): 3 ücretsiz, 6 altınla açılan maskot. 3D karakter eklemek için `.glb` dosyasını
-  `public/chars/` altına koy, listede karaktere `model: 'chars/ad.glb'` ve isteğe bağlı `poster: 'chars/ad.png'` ekle.
-  3D görüntüleyici (`public/vendor/model-viewer.min.js`) ilk 3D karakter eklenince projeye konur.
+- Karakterler (`public/chars.js`): 3 ücretsiz, 6 altınla açılan 3B maskot (Higgsfield ile üretildi). Her karakterin
+  `public/chars/` altında `<id>.webp` (yuvarlak simge), `<id>-poster.webp` ve `<id>.glb` (karakter menüsünde döndürülebilir
+  model) dosyası var. Görüntüleyici `@google/model-viewer`; `npm run build` onu `public/vendor/` altına kopyalar.
+  USB kopyasında (file://) 3B yerine poster resmi görünür. Yeni karakter: üç dosyayı koy, listeye ekle.
 
 ## Soruları değiştirmek
 

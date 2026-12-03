@@ -1,6 +1,7 @@
 // Tarayıcı/uygulama için gerekenleri public/ altına üretir:
 //  - public/engine.js : cards.js + questions.json + referee.js + game.js (çevrimdışı bot modu için)
 //  - public/vendor/socket.io.min.js : çevrimiçi mod istemcisi
+//  - public/vendor/model-viewer.min.js : 3B karakter görüntüleyici
 // Çalıştır: npm run build
 const fs = require('fs');
 const path = require('path');
@@ -39,4 +40,9 @@ fs.copyFileSync(
   path.join(path.dirname(require.resolve('socket.io', { paths: [root] })), '..', 'client-dist', 'socket.io.min.js'),
   path.join(vendor, 'socket.io.min.js')
 );
-console.log('public/engine.js ve public/vendor/socket.io.min.js hazır.');
+// 3B karakter görüntüleyici (klasik script olarak; Android'de file:// altında da çalışsın diye UMD sürümü).
+fs.copyFileSync(
+  path.join(path.dirname(require.resolve('@google/model-viewer/package.json', { paths: [root] })), 'dist', 'model-viewer-umd.min.js'),
+  path.join(vendor, 'model-viewer.min.js')
+);
+console.log('public/engine.js, public/vendor/socket.io.min.js ve model-viewer.min.js hazır.');

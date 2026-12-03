@@ -69,5 +69,5 @@ window.RULES_HTML = `
 <p>Kazandığın her el 30 kupa, kaybettiğin her el 10 kupa demektir. Kupalar seni Bronz’dan Gümüş, Altın, Elmas ve Siyer Şampiyonu ligine taşır. Kupa dolabında ilk zafer, 50 doğru cevap, köprü mimarı gibi kupalar vardır; her biri bir kez kazanılır ve altın verir. Bunlar bu cihazda saklanır.</p>
 
 <h3>Karakterler</h3>
-<p>Masada adının yanında seçtiğin karakter görünür. Deve, güvercin ve kuzu baştan senindir; kedi, ceylan, şahin, at, baykuş ve efsanevi Altın Deve altınla alınır.</p>
+<p>Masada adının yanında seçtiğin karakter görünür. Deve, güvercin ve kuzu baştan senindir; kedi, ceylan, şahin, at, baykuş ve efsanevi Altın Deve altınla alınır. Karakterler menüsünde her karakteri 3B olarak çevirip inceleyebilirsin.</p>
 `;

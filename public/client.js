@@ -1007,16 +1007,20 @@
     const sel = charPreview || P.avatar;
     const c = Chars.byId(sel) || Chars.LIST[0];
     const owned = P.owned.includes(c.id);
-    const hero = c.model
-      ? `<model-viewer src="${esc(c.model)}" ${c.poster ? `poster="${esc(c.poster)}"` : ''} camera-controls auto-rotate shadow-intensity="1" exposure="1.05" interaction-prompt="none" class="mv" alt="${esc(c.name)}"></model-viewer>`
+    // USB kopyasında (file://) tarayıcı .glb dosyasını okuyamaz; orada 3B yerine resmi göster.
+    const can3d = c.model && location.protocol !== 'file:';
+    const hero = !can3d && c.poster
+      ? `<img class="mv" src="${esc(c.poster)}" alt="${esc(c.name)}" />`
+      : can3d
+      ? `<model-viewer src="${esc(c.model)}" ${c.poster ? `poster="${esc(c.poster)}"` : ''} camera-controls disable-zoom auto-rotate auto-rotate-delay="2500" rotation-per-second="18deg" camera-orbit="150deg 78deg auto" shadow-intensity="1" shadow-softness="0.8" exposure="1.05" interaction-prompt="none" class="mv" alt="${esc(c.name)}"></model-viewer>`
       : Chars.avatarHTML(c.id, '', 'hero');
-    if (c.model) loadModelViewer();
+    if (can3d) loadModelViewer();
     $('#charsBody').innerHTML = `
       <div class="char-hero">
         <div class="ch-stage">${hero}</div>
         <div class="ch-info">
           <h3>${esc(c.name)}${c.legend ? ' <span class="legend-tag">Efsane</span>' : ''}${c.model ? ' <span class="legend-tag d3">3B</span>' : ''}</h3>
-          <p>${esc(c.desc)}</p>
+          <p>${esc(c.desc)}</p>${can3d ? '<p class="muted small">Karakteri parmağınla ya da fareyle çevirebilirsin.</p>' : ''}
           <div class="row">${owned
             ? P.avatar === c.id ? '<span class="tag">Seçili karakterin</span>' : `<button class="btn primary" data-pick="${c.id}">Bu karakteri seç</button>`
             : `<button class="btn primary" data-buy="${c.id}" ${P.gold < c.price ? 'disabled' : ''}><i class="coin"></i> ${c.price} altına al</button>${P.gold < c.price ? `<span class="muted small">${c.price - P.gold} altın daha lazım.</span>` : ''}`}</div>
@@ -1048,7 +1052,6 @@
     if (mvLoading || customElements.get('model-viewer')) return;
     mvLoading = true;
     const sc = document.createElement('script');
-    sc.type = 'module';
     sc.src = 'vendor/model-viewer.min.js';
     document.head.appendChild(sc);
   }

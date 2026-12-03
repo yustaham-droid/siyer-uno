@@ -323,6 +323,8 @@ html.board .verdict { font-size: 1.1rem; }
 .gold, .cup { display: inline-flex; align-items: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .avatar { display: inline-block; width: 40px; height: 40px; border-radius: 50%; flex: none; filter: drop-shadow(0 3px 5px oklch(0 0 0 / 0.35)); }
 .avatar svg, .avatar img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.avatar img { object-fit: cover; background: #fff; box-shadow: inset 0 0 0 2px oklch(1 0 0 / 0.9); outline: 2px solid oklch(0.85 0.06 80); outline-offset: -1px; }
+.avatar.legend img { outline-color: oklch(0.8 0.15 85); }
 .avatar.sm { width: 32px; height: 32px; }
 .avatar.md { width: 72px; height: 72px; }
 .avatar.big { width: 56px; height: 56px; }
@@ -398,8 +400,8 @@ html.board .verdict { font-size: 1.1rem; }
 /* Karakter ekranı */
 .chars-sheet, .cups-sheet { width: min(900px, 100%); }
 .char-hero { display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center; margin-top: 16px; padding: 18px; border-radius: 14px; background: linear-gradient(160deg, #fffaf0, var(--paper-2)); box-shadow: var(--ring-paper); }
-.ch-stage { width: 160px; height: 160px; display: grid; place-items: center; }
-.ch-stage .mv { width: 160px; height: 160px; --poster-color: transparent; }
+.ch-stage { width: 240px; height: 240px; display: grid; place-items: center; border-radius: 18px; background: radial-gradient(circle at 50% 45%, #fff 0 55%, #f4ead6 100%); }
+.ch-stage .mv { width: 240px; height: 240px; object-fit: contain; border-radius: 18px; --poster-color: transparent; background: transparent; }
 .ch-info h3 { font-family: var(--serif); font-size: 1.4rem; margin: 0 0 4px; }
 .ch-info p { margin: 0 0 8px; color: var(--ink-2); }
 .ch-info .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
