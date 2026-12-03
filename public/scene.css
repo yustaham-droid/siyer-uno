@@ -523,3 +523,36 @@ html.board .tl-txt p, html.board .pr-exp p { font-size: 1.15rem; }
   .tl-period { margin-left: -24px; }
   .tl-item::before { left: -21px; }
 }
+
+/* 2-4 oyuncu: karakter kafaları büyük, adın yanında */
+.my-avatar .my-nm { display: none; }
+.few .my-avatar { order: -1; margin-right: 6px; }
+.few .my-avatar .avatar { width: 64px; height: 64px; }
+.few .my-avatar .my-nm { display: flex; flex-direction: column; font-weight: 700; color: var(--on-dark, #f6ead2); line-height: 1.15; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.few .my-avatar .my-nm small { font-weight: 600; font-size: 0.75rem; color: #8fd39a; }
+.few .my-avatar.turn .avatar img, .few .opp.turn .opp-av img { outline: 3px solid #f6ead2; outline-offset: 1px; }
+.few .opp { display: grid; grid-template-columns: auto minmax(0, auto); column-gap: 12px; align-items: center; justify-items: start; text-align: left; padding: 10px 16px 10px 10px; }
+.few .opp > .opp-av { grid-column: 1; grid-row: 1 / span 6; width: 84px; height: 84px; margin: 0; }
+.few .opp > :not(.opp-av) { grid-column: 2; }
+.few .opp .stack { margin: 0 0 4px; }
+.few .opp .nm { margin: 0; font-size: 1.05rem; }
+.few .opp .flags:empty { display: none; }
+html.board .few .opp > .opp-av { width: 120px; height: 120px; }
+html.board .few .my-avatar .avatar { width: 96px; height: 96px; }
+@media (max-width: 900px) {
+  .few .opp { flex: 0 1 auto; padding: 8px 12px 8px 8px; column-gap: 10px; }
+  .few .opp > .opp-av { width: 68px; height: 68px; }
+  .few .opp .nm { max-width: 110px; }
+}
+@media (max-width: 640px) {
+  .few .opp { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 6px; }
+  .few .opp > .opp-av { position: static; width: 58px; height: 58px; margin: 0 auto 4px; }
+  .few .opp .stack { display: none; }
+  .few .opp .nm { font-size: 0.95rem; }
+  .few .my-avatar .avatar { width: 50px; height: 50px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .few .opp { display: flex; flex-direction: row; align-items: center; padding: 4px 10px 4px 4px; }
+  .few .opp > .opp-av { position: static; width: 44px; height: 44px; margin: 0; }
+  .few .my-avatar .avatar { width: 44px; height: 44px; }
+}

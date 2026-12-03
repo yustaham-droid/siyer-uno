@@ -8,10 +8,33 @@
   const Chars = window.SiyerChars;
   const modeName = (m) => (MODES[m] || MODES.klasik).name;
   // Oyuncunun karakteri: kendi seçimi; botlar ve takımlar adlarına göre sabit bir karakter alır.
+  // Karakter seçmemiş oyunculara (botlar, takımlar) masada herkesten farklı bir karakter düşer.
+  let avMapKey = null, avMap = {};
+  function tableAvatars() {
+    const ms = S.room.members;
+    const meAv = !S.room.teams ? Prof.get().avatar : null;
+    const key = ms.map((m) => m.id + ':' + (m.avatar || '')).join() + '|' + meAv;
+    if (key === avMapKey) return avMap;
+    avMapKey = key;
+    avMap = {};
+    const used = new Set();
+    for (const m of ms) {
+      const own = m.id === S.me.id && meAv ? meAv : m.avatar;
+      if (own && Chars.byId(own)) (avMap[m.id] = own), used.add(own);
+    }
+    const L = Chars.LIST;
+    for (const m of ms) {
+      if (avMap[m.id]) continue;
+      let i = L.indexOf(Chars.forName(m.name));
+      for (let k = 0; k < L.length && used.has(L[i].id); k++) i = (i + 1) % L.length;
+      avMap[m.id] = L[i].id;
+      used.add(L[i].id);
+    }
+    return avMap;
+  }
   const avatarOf = (id, cls = '') => {
     const m = S && S.room.members.find((x) => x.id === id);
-    const mine = S && id === S.me.id && !S.room.teams;
-    return Chars.avatarHTML(mine ? Prof.get().avatar : m && m.avatar, m ? m.name : id, cls);
+    return Chars.avatarHTML(S ? tableAvatars()[id] : null, m ? m.name : id, cls);
   };
   // Kartın Siyer'deki karşılığı: adı, ne zaman olduğu ve kısa hikâyesi.
   const whenTag = (inf) => (inf && inf.when ? `<span class="when">${esc(inf.when)}</span>` : '');
@@ -988,6 +1011,8 @@
     const order = g.players;
     const myIdx = order.findIndex((p) => p.id === myId);
     const rotated = myIdx >= 0 ? [...order.slice(myIdx + 1), ...order.slice(0, myIdx)] : order;
+    // 2-4 oyuncuda yer bol: karakterler büyük görünsün.
+    $('#game').classList.toggle('few', order.length <= 4);
     $('#opponents').innerHTML = rotated
       .map((p) => {
         const stack = '<i></i>'.repeat(Math.max(1, Math.min(p.count, 3)));
@@ -1074,7 +1099,10 @@
     $('#okuBtn').textContent = okuSaid ? 'OKU! dedin' : 'OKU!';
     $('#israBtn').classList.toggle('hidden', !israPair());
     $('#myBadges').textContent = mine && mine.shield ? 'Hılm Kalkanı seni koruyor' : '';
-    $('#myAvatar').innerHTML = mine ? avatarOf(myId) + (mine.team !== null && mine.team !== undefined ? `<span class="team-tag t${mine.team}">${esc(TEAM_NAMES[mine.team])}</span>` : '') : '';
+    $('#myAvatar').innerHTML = mine
+      ? avatarOf(myId) + `<span class="my-nm">${esc(mine.name)}${g.cur === myId && g.phase !== 'over' ? '<small>sıra sende</small>' : ''}</span>` + (mine.team !== null && mine.team !== undefined ? `<span class="team-tag t${mine.team}">${esc(TEAM_NAMES[mine.team])}</span>` : '')
+      : '';
+    $('#myAvatar').classList.toggle('turn', !!mine && g.cur === myId && g.phase !== 'over');
     const ph = $('#partnerHand');
     const partners = g.partners && g.partners.length ? g.partners : null;
     ph.classList.toggle('hidden', !partners);
