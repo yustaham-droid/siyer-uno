@@ -721,6 +721,17 @@ class Game {
   }
 
   // ---------- zamanlayıcı & botlar ----------
+  // Oyun duraklatılınca (oyuncu köprü yazarken) bütün süreler bekleme kadar ileri kaydırılır.
+  shiftTimers(ms) {
+    if (!(ms > 0)) return;
+    const add = (o, k) => o && o[k] && (o[k] += ms);
+    add(this, 'turnDeadline');
+    add(this, 'botAt');
+    add(this.quiz, 'deadline');
+    add(this.erkam, 'deadline');
+    add(this.bridge, 'deadline');
+    add(this.bridge, 'botCheckAt');
+  }
   tick(now) {
     if (this.phase === 'over') return false;
     // Botlar köprülere ara sıra itiraz eder (2 sn düşündükten sonra, her köprüde bir kez).

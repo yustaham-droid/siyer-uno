@@ -125,8 +125,19 @@
       if (g && g.phase === 'erkam' && g.erkam) g.erkam.deadline = Date.now() + ERKAM_MS;
       this.broadcast();
     }
+    // Oyuncu bir pencerede (köprü, renk seçimi…) düşünürken botlar ve süreler bekler.
+    pause(on) {
+      if (on) {
+        if (!this.pausedAt) this.pausedAt = Date.now();
+        return;
+      }
+      if (!this.pausedAt) return;
+      if (this.game) this.game.shiftTimers(Date.now() - this.pausedAt);
+      this.pausedAt = 0;
+      this.broadcast();
+    }
     tick() {
-      if (!this.game) return;
+      if (!this.game || this.pausedAt) return;
       let changed = false;
       for (let i = 0; i < 5 && this.game.tick(Date.now()); i++) changed = true;
       if (changed) this.broadcast();

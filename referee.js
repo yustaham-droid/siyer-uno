@@ -23,6 +23,43 @@ function compile(alias) {
   const a = norm(exact ? alias.slice(0, -1) : alias).trim();
   return exact ? new RegExp(' ' + a.replace(/ /g, ' ') + SUFFIX + ' ', 'g') : new RegExp(' ' + a.replace(/ /g, ' '), 'g');
 }
+// Bir harf eksik/fazla/yanlış yazılmış kelimeleri de tanı (5 harf ve üstü kelimelerde).
+function lev1(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diff = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) (i++, j++);
+    else {
+      if (++diff > 1) return false;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else (i++, j++);
+    }
+  }
+  return diff + (a.length - i) + (b.length - j) <= 1;
+}
+// alias: normalize edilmiş takma ad ("ebu talib", "emin=" gibi). Kelime başlarını yaklaşık karşılaştırır.
+function fuzzyPositions(t, alias) {
+  const exact = alias.endsWith('=');
+  const words = norm(exact ? alias.slice(0, -1) : alias).trim().split(' ');
+  if (words.some((w) => w.length < 5) && words.length === 1) return [];
+  const toks = [];
+  const re = / ([a-z0-9]+)/g;
+  let m;
+  while ((m = re.exec(t))) toks.push([m.index, m[1]]);
+  const out = [];
+  for (let k = 0; k + words.length <= toks.length; k++) {
+    let okAll = true;
+    for (let w = 0; w < words.length && okAll; w++) {
+      const want = words[w], tok = toks[k + w][1];
+      if (want.length < 5) okAll = tok.startsWith(want) && (!exact || tok.length <= want.length + 4);
+      else okAll = lev1(tok.slice(0, want.length), want) || lev1(tok.slice(0, want.length + 1), want) || lev1(tok.slice(0, want.length - 1), want);
+    }
+    if (okAll) out.push(toks[k][0]);
+  }
+  return out;
+}
 function positions(t, regs) {
   const out = [];
   for (const r of regs) {
@@ -39,7 +76,7 @@ function positions(t, regs) {
 // Kişiler, yerler ve temalar. Etiket, kartların ortak noktasını öğrenciye söylerken kullanılır.
 const TAGS = {
   abdullah: ['babası Abdullah', 'abdullah|babas'],
-  amine: ['annesi Âmine', 'amine|annes'],
+  amine: ['annesi Âmine', 'amine|annes|anne='],
   halime: ['süt annesi Halime', 'halime|sut anne|sutanne'],
   seyma: ['süt kardeşleri', 'seyma|sut kardes'],
   col: ['çöl hayatı', 'col|bedevi|sadogul|sad ogul'],
@@ -90,7 +127,7 @@ const TAGS = {
   eziyet: ['baskı ve eziyet', 'eziyet|baski|iskence|zulum|zorluk|tas att|taslad'],
   sabir: ['sabır', 'sabir|sabr|sabret|dayan'],
   hicret: ['hicret', 'hicret|goc'],
-  aile: ['aile', 'aile|evlil|evlen|cocuk|kizi|kizlari|ogul'],
+  aile: ['aile', 'aile|evlil|evlen|cocuk|kizi|kizlari|ogul|anne baba|annesi ve baba|esi='],
   yetim: ['yetimlik', 'yetim|oksuz'],
   vefat: ['vefat', 'vefat|kaybet|olum|olunce|oldu'],
   tefekkur: ['tefekkür', 'tefekkur|dusun|inziva'],
@@ -106,15 +143,16 @@ const TAGS = {
   put: ['putlar', 'put='],
 };
 const TAG_RE = Object.fromEntries(Object.entries(TAGS).map(([k, [, a]]) => [k, a.split('|').map(compile)]));
+const TAG_RAW = Object.fromEntries(Object.entries(TAGS).map(([k, [, a]]) => [k, a.split('|')]));
 // "Mekke" neredeyse her kartta var: ortak nokta olarak geçerli ama sebep-sonuç kanıtı sayılmaz.
 const WEAK = new Set(['mekke', 'kureys', 'vefat', 'cocukluk', 'aile', 'iman', 'davet', 'eziyet', 'sabir', 'guven']);
 
 // Kartlar: [yıl aralığı], kendi adları/takma adları, etiketleri.
 const KB = {};
-const E = (key, years, aliases, tags) => (KB[key] = { key, years, aliases: aliases.split('|').map(compile), tags: tags.split(' ') });
+const E = (key, years, aliases, tags) => (KB[key] = { key, years, aliases: aliases.split('|').map(compile), raw: aliases.split('|'), tags: tags.split(' ') });
 E('Fil Vakası', [571, 571], 'fil vakas|fil yil|fil olay|filler|fil=|ebabil|ebrehe', 'ebrehe kabe mekke cocukluk');
-E('Abdullah', [570, 571], 'abdullah|babas', 'abdullah yetim vefat medine aile abdulmuttalib');
-E('Âmine', [571, 577], 'amine|annes', 'amine yetim vefat ebva medine aile cocukluk');
+E('Abdullah', [570, 571], 'abdullah|babas|baba=', 'abdullah yetim vefat medine aile abdulmuttalib');
+E('Âmine', [571, 577], 'amine|annes|anne=', 'amine yetim vefat ebva medine aile cocukluk');
 E('Halime', [571, 575], 'halime|sut anne', 'halime seyma col cocukluk');
 E('Süt Kardeşleri', [571, 575], 'sut kardes|seyma', 'halime seyma col cocukluk aile');
 E('Abdülmuttalib', [577, 579], 'abdulmuttalib|dedes', 'abdulmuttalib yetim kabe mekke zemzem aile vefat koruma');
@@ -123,21 +161,21 @@ E('Yetimlik', [571, 579], 'yetim|oksuz', 'yetim abdullah amine abdulmuttalib ebu
 E('Ebu Talib', [579, 620], 'ebu talib|ebutalib|amcas', 'ebutalib sam ali hasim mekke koruma aile ticaret');
 E('Şam Yolculuğu', [583, 583], 'sam yolcu|sam=|busra', 'sam ebutalib bahira ticaret cocukluk');
 E('El-Emin', [586, 610], 'el emin|elemin|emin=|muhammedulemin', 'guven ticaret mekke hakem genclik');
-E("Hılfü'l-Fudûl", [585, 591], 'hilfulfudul|hilful|fudul|erdemliler|cudan', 'adalet biat mekke genclik hasim kureys');
+E("Hılfü'l-Fudûl", [585, 591], 'hilfulfudul|hilful|fudul|erdemliler|cudan|iyilik birlig|yemenli', 'adalet guven biat mekke genclik hasim kureys');
 E("Hacerü'l-Esved", [605, 605], 'hacerulesved|hacer=|hacer ul esved|siyah tas|kara tas|tas=', 'hacer kabe hakem mekke kureys');
 E('Hatice ile Ticaret', [595, 595], 'ticaret|kervan', 'hatice ticaret sam meysere guven');
 E('Hz. Hatice ile Evlilik', [595, 595], 'evlil|evlen', 'hatice aile meysere guven');
 E("Kâbe'nin Onarımı", [605, 605], 'onarim|onar|tamir|yeniden yap|insa', 'kabe hacer mekke hakem kureys sel');
 E('Hakemlik', [605, 605], 'hakem|hirka|ortu', 'hakem kabe hacer adalet guven mekke kureys');
 E('Ticaret Ahlakı', [586, 610], 'ahlak|hile|aldat|olcu|tarti', 'ticaret guven adalet');
-E('Güvenilirlik', [586, 632], 'guvenilir|guven', 'guven safa mekke davet');
+E('Güvenilirlik', [586, 632], 'guvenilir|guven', 'guven adalet safa mekke davet');
 E('Gençlik Yılları', [586, 596], 'genclik|genc|coban', 'genclik ticaret guven ebutalib');
 E('Hira Mağarası', [605, 610], 'hira|magara|nur dag', 'hira tefekkur vahiy mekke cebrail');
 E('Alak İlk Ayetler', [610, 610], 'alak|ilk ayet|ayet', 'vahiy hira cebrail oku');
 E("Hz. Hatice'nin İmanı", [610, 610], 'hatice|ilk iman', 'hatice iman vahiy varaka aile');
 E("Erkam'ın Evi", [613, 616], 'erkam|darulerkam|gizli', 'erkam iman eziyet safa omer mekke davet');
 E('Cebrâil', [610, 632], 'cebrail|cibril|melek', 'cebrail vahiy hira oku');
-E('İlk Vahiy', [610, 610], 'ilk vahiy|vahiy|vahy|kadir gece', 'vahiy hira cebrail oku');
+E('İlk Vahiy', [610, 610], 'ilk vahiy|vahiy|vahy|kadir gece|peygamber ol|peygamberlik|nubuvvet|ilk ayet|kuran in|ayetler gel', 'vahiy hira cebrail oku');
 E('Oku Emri', [610, 610], 'oku=|okuma|oku emri', 'oku vahiy cebrail hira');
 E("Hz. Ali'nin İmanı", [610, 610], 'ali=', 'ali iman ebutalib aile cocukluk');
 E('Hz. Ebû Bekir', [610, 610], 'ebu bekir|ebubekir|siddik', 'ebubekir iman davet osman hicret');
@@ -239,7 +277,8 @@ const CAUSES = [
   ['Hatice ile Ticaret', 'Şam Yolculuğu', 'Hz. Hatice’nin kervanıyla ticaret için Şam’a gitti.'],
 ].filter(([, , w]) => w);
 
-const CAUSE_WORDS = ['icin', 'yuzunden', 'sebep', 'neden ol', 'dolayi', 'uzerine', 'yol ac', 'sayesinde', 'bu yuzden', 'sonucu', 'etkile', 'oldugundan', 'diye', 'cunku', 'oldu ve', 'bu nedenle', 'bunun icin'];
+const CAUSE_RE = / [a-z]{2,}(?:ince|inca|unca|unce|yince|yinca|yunca|yunce|ken|erek|arak|dikten|diktan|dukten|duktan|tikten|tiktan|tukten|tuktan|digi|digin|dugu|tigi|tugu|nca) /;
+const CAUSE_WORDS = ['icin', 'yuzunden', 'sebep', 'neden ol', 'dolayi', 'uzerine', 'yol ac', 'sayesinde', 'bu yuzden', 'sonucu', 'etkile', 'oldugundan', 'diye', 'cunku', 'oldu ve', 'bu nedenle', 'bunun icin', 'nedeni', 'nedeniyle', 'sebebiyle', 'etkiledi', 'etkisiyle', 'sonucunda', 'sonra', 'zaman', 'getirdi', 'gonderdi', 'aldi', 'verdi'];
 const AFTER = /^(sonra|sonrasinda|ardindan|akabinde|takiben|devaminda)/;
 const BEFORE = /^(once|oncesinde|evvel)/;
 
@@ -251,7 +290,12 @@ const yearsText = (e, card) => whenOf(card) || (e.years[0] === e.years[1] ? Stri
 function hitsOf(t, e, exclude = new Set()) {
   const regs = [...e.aliases];
   for (const tg of e.tags) if (!exclude.has(tg)) regs.push(...TAG_RE[tg]);
-  return positions(t, regs);
+  const hits = positions(t, regs);
+  if (hits.length) return hits;
+  // Yazım hatası payı: "hirada", "hatçe", "ebu talip", "habeşe" gibi.
+  const raws = [...e.raw];
+  for (const tg of e.tags) if (!exclude.has(tg)) raws.push(...TAG_RAW[tg]);
+  return [...new Set(raws.flatMap((a) => fuzzyPositions(t, a)))];
 }
 const tagsIn = (t) => new Set(Object.keys(TAG_RE).filter((k) => positions(t, TAG_RE[k]).length));
 
@@ -352,7 +396,7 @@ function judge(top, card, type, text) {
       if (eE.years[1] < eL.years[0]) return pass(`Sıra doğru: ${cE.name} (${yearsText(eE, cE)}), ${cL.name} (${yearsText(eL, cL)}) olayından önce.`);
       return pass(`${cE.name} ve ${cL.name} aynı döneme denk geliyor; sıralama kabul.`, false);
     }
-    if (/ ayni (yil|donem|zaman|gun)| o yil| o sirada| ayni yasta/.test(t)) {
+    if (/ ayni (yil|donem|zaman|gun)| o yil| o sirada| ayni yasta| [a-z]{2,}ken | iken | sirasinda | doneminde | yillarinda | zamaninda /.test(t)) {
       if (A.years[0] <= B.years[1] && B.years[0] <= A.years[1]) return pass(`Doğru: ${nameA} (${yearsText(A, top)}) ve ${nameB} (${yearsText(B, card)}) aynı döneme denk geliyor.`);
       return fail(`${nameA} (${yearsText(A, top)}) ile ${nameB} (${yearsText(B, card)}) aynı dönemde değil.`);
     }
@@ -377,9 +421,12 @@ function judge(top, card, type, text) {
   }
 
   // cause
-  if (!CAUSE_WORDS.some((w) => t.includes(' ' + w))) return fail('Sebep-sonuç köprüsünde “bu yüzden”, “…için”, “sayesinde” gibi bir bağ kurmalısın.');
+  // Bilinen bir sebep-sonuç bağıysa bağlaç şart değil; yine de cümle bir şey anlatmalı (yalnızca iki ad yetmez).
+  const linked = CAUSE_WORDS.some((w) => t.includes(' ' + w)) || CAUSE_RE.test(t);
+  const told = linked || / [a-z]{2,}(?:di|du|ti|tu|mis|mus|dir|dur|tir|tur|yor|iyor|uyor) /.test(t);
   const c = CAUSES.find(([x, y]) => (x === canon(A.key) && y === canon(B.key)) || (y === canon(A.key) && x === canon(B.key)));
-  if (c) return pass(`Doğru bağ: ${c[2]}`);
+  if (c && told) return pass(`Doğru bağ: ${c[2]}`);
+  if (!linked) return fail('Sebep-sonuç köprüsünde “bu yüzden”, “…için”, “…ince”, “sayesinde” gibi bir bağ kurmalısın.');
   if (sameEvent) return pass('İki kart da aynı olayı anlatıyor, bağ kabul.', false);
   const strong = sharedTags.filter((x) => !WEAK.has(x) && x !== 'mekke');
   if (strong.length) return pass(`Bu bağı kitaplarımda doğrudan bulamadım ama ikisi de ${strong.map(label).join(', ')} ile ilgili, köprü kabul.`, false);

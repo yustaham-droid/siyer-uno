@@ -142,12 +142,16 @@
     return new Promise((resolve) => {
       if (localModal) localModal.resolve(null);
       localModal = { resolve };
+      // Bilgisayara karşı oyunda pencere açıkken oyun durur; botlar beklesin, süre işlemesin.
+      const pausable = net && typeof net.pause === 'function' && screen === 'game';
+      if (pausable) net.pause(true);
       openModal(html + (closeLabel ? `<div class="row"><button class="btn small" data-cancel>${closeLabel}</button></div>` : ''), { local: true });
       let finished = false;
       const done = (v) => {
         if (finished) return;
         finished = true;
         if (localModal && localModal.resolve !== resolve) return resolve(v);
+        if (pausable) net.pause(false);
         localModal = null;
         $('#modal').classList.add('hidden');
         resolve(v);

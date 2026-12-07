@@ -65,5 +65,10 @@ for (const a of deck) for (const b of deck) if (b.color) for (const ty of ['chro
 }
 ok(crashes === 0, 'tüm kart çiftleri ve örnek cümlelerde hakem çökmedi');
 
+// Öğrencilerin doğal cümleleri: doğrular kabul, açık yanlışlar ret.
+const NATURAL = require('./referee-natural');
+for (const [a, b, ty, s] of NATURAL) expect(true, a, b, ty, s);
+for (const [a, b, ty, s] of NATURAL.wrong) expect(false, a, b, ty, s);
+
 if (fails) { console.error(fails + ' HATA'); process.exit(1); }
 console.log('TÜM HAKEM TESTLERİ GEÇTİ');
