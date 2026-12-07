@@ -6,6 +6,7 @@
   const { MODES, TEAM_NAMES } = window.SiyerEngine;
   const Prof = window.SiyerProfile;
   const Chars = window.SiyerChars;
+  const Fx = window.SiyerFx;
   const modeName = (m) => (MODES[m] || MODES.klasik).name;
   // Oyuncunun karakteri: kendi seçimi; botlar ve takımlar adlarına göre sabit bir karakter alır.
   // Karakter seçmemiş oyunculara (botlar, takımlar) masada herkesten farklı bir karakter düşer.
@@ -385,7 +386,7 @@
       box.innerHTML = can3d
         ? `<model-viewer src="${esc(c.model)}" poster="${esc(c.poster)}" auto-rotate rotation-per-second="14deg" camera-orbit="150deg 80deg auto" disable-zoom disable-pan interaction-prompt="none" shadow-intensity="1.1" shadow-softness="0.9" exposure="1.1" alt="${esc(c.name)}"></model-viewer>`
         : `<img src="${esc(c.poster)}" alt="${esc(c.name)}" />`;
-      if (can3d) loadModelViewer();
+      if (can3d) loadModelViewer(), Fx.bindMv(box.querySelector('model-viewer'));
     }
     $('#lbName').innerHTML = `<b>${esc(c.name)}</b>${c.legend ? '<span class="legend-tag">Efsane</span>' : ''}`;
     const cq = currentQuest(c);
@@ -1079,6 +1080,7 @@
     const rotated = myIdx >= 0 ? [...order.slice(myIdx + 1), ...order.slice(0, myIdx)] : order;
     // 2-4 oyuncuda yer bol: karakterler büyük görünsün.
     $('#game').classList.toggle('few', order.length <= 4);
+    const oldAv = keepAvatars($('#opponents'));
     $('#opponents').innerHTML = rotated
       .map((p) => {
         const stack = '<i></i>'.repeat(Math.max(1, Math.min(p.count, 3)));
@@ -1089,7 +1091,7 @@
         const turn = g.cur === p.id && g.phase !== 'over';
         const mate = mine && p.team !== null && p.team !== undefined && p.team === mine.team;
         const team = p.team !== null && p.team !== undefined ? `<span class="team-tag t${p.team}">${esc(TEAM_NAMES[p.team])}${mate ? ' · eşin' : ''}</span>` : '';
-        return `<div class="opp ${turn ? 'turn' : ''} ${mate ? 'mate' : ''}">
+        return `<div class="opp ${turn ? 'turn' : ''} ${mate ? 'mate' : ''}" data-pid="${esc(p.id)}">
           ${avatarOf(p.id, 'opp-av')}
           <div class="stack" aria-hidden="true">${p.count ? stack : ''}</div>
           <div class="nm">${esc(p.name)}</div>${team}
@@ -1099,6 +1101,7 @@
         </div>`;
       })
       .join('');
+    reuseAvatars($('#opponents'), oldAv);
 
     const disc = $('#discard');
     if (disc.dataset.k !== g.top.id) {
@@ -1165,9 +1168,12 @@
     $('#okuBtn').textContent = okuSaid ? 'OKU! dedin' : 'OKU!';
     $('#israBtn').classList.toggle('hidden', !israPair());
     $('#myBadges').textContent = mine && mine.shield ? 'Hılm Kalkanı seni koruyor' : '';
+    const myOld = $('#myAvatar .avatar');
     $('#myAvatar').innerHTML = mine
       ? avatarOf(myId) + `<span class="my-nm">${esc(mine.name)}${g.cur === myId && g.phase !== 'over' ? '<small>sıra sende</small>' : ''}</span>` + (mine.team !== null && mine.team !== undefined ? `<span class="team-tag t${mine.team}">${esc(TEAM_NAMES[mine.team])}</span>` : '')
       : '';
+    const myNew = $('#myAvatar .avatar');
+    if (myOld && myNew && myOld.dataset.av === myNew.dataset.av) myNew.replaceWith(myOld);
     $('#myAvatar').classList.toggle('turn', !!mine && g.cur === myId && g.phase !== 'over');
     const ph = $('#partnerHand');
     const partners = g.partners && g.partners.length ? g.partners : null;
@@ -1178,6 +1184,23 @@
     renderLearn();
     renderServerModals();
     renderLog();
+    Fx.onState(g, (id) => (id === myId ? $('#myAvatar .avatar') : document.querySelector(`#opponents .opp[data-pid="${CSS.escape(id)}"] .opp-av`)));
+  }
+  // Masa her çizildiğinde simgeler yeniden oluşmasın: aynı karakterin eski düğümü yerine konur,
+  // böylece süren hareket yarıda kesilmez.
+  function keepAvatars(root) {
+    const m = {};
+    root.querySelectorAll('.opp[data-pid]').forEach((o) => {
+      const av = o.querySelector('.opp-av');
+      if (av) m[o.dataset.pid] = av;
+    });
+    return m;
+  }
+  function reuseAvatars(root, old) {
+    root.querySelectorAll('.opp[data-pid]').forEach((o) => {
+      const av = o.querySelector('.opp-av'), prev = old[o.dataset.pid];
+      if (av && prev && prev.dataset.av === av.dataset.av) av.replaceWith(prev);
+    });
   }
 
   function bridgeWhen(a, b) {
@@ -1280,7 +1303,8 @@
       const iWon = !S.room.teams && (w.id === S.me.id || (w.team && w.team.includes(S.me.id)));
       const notes = notesFor(g) || {}; // önce görevler: toplam altın görev ödülünü de göstersin
       const head = w.team ? `${esc(w.teamName)} takımı kazandı (${w.team.map((id) => esc(nameOf(id))).join(' ve ')})` : w.id === S.me.id && !S.room.teams ? 'Eli kazandın' : esc(nameOf(w.id)) + ' eli kazandı';
-      html = `<h3>${head}</h3>
+      const winIds = w.team || [w.id];
+      html = `<div class="win-avs">${winIds.map((id) => avatarOf(id, 'hero celebrate')).join('')}</div><h3>${head}</h3>
         <p class="muted">${w.team ? 'Rakip takımın' : 'Diğerlerinin'} elinde kalan kartlar ${w.points} puan etti.</p>${rewardHTML(g, iWon)}${questDoneHTML(notes.quests)}${learnSummaryHTML(g)}${scoresTable(w.id)}
         ${isHost() ? `<div class="row"><button class="btn primary" id="nextRound">Yeni el</button><button class="btn" id="toLobby">${back}</button></div>` : '<p class="muted">Yeni eli oda kurucusu başlatacak.</p>'}`;
       bind = (box) => {
@@ -1337,6 +1361,7 @@
       ? `<model-viewer src="${esc(c.model)}" ${c.poster ? `poster="${esc(c.poster)}"` : ''} camera-controls disable-zoom auto-rotate auto-rotate-delay="2500" rotation-per-second="18deg" camera-orbit="150deg 78deg auto" shadow-intensity="1" shadow-softness="0.8" exposure="1.05" interaction-prompt="none" class="mv" alt="${esc(c.name)}"></model-viewer>`
       : Chars.avatarHTML(c.id, '', 'hero');
     if (can3d) loadModelViewer();
+    const oldMv = $('#charsBody .ch-stage model-viewer');
     $('#charsBody').innerHTML = `
       <div class="char-hero">
         <div class="ch-stage">${hero}</div>
@@ -1358,8 +1383,12 @@
       <p class="muted small">Altın nasıl kazanılır? Her elde 10, her doğru cevapta 5, her geçerli köprüde 8, kazandığın elde 40 altın. Seviye atlayınca ve kupa kazanınca da altın gelir.</p>`;
     $('#charsBody').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => ((charPreview = b.dataset.c), renderChars())));
     bindStory($('#charsBody'), c);
+    const mv = $('#charsBody .ch-stage model-viewer');
+    Fx.bindMv(mv);
+    // Yeni karakter sahneye gelince bir kez zıplar.
+    if (mv && (!oldMv || oldMv.getAttribute('src') !== mv.getAttribute('src'))) mv.addEventListener('load', () => Fx.mvHop(mv), { once: true });
     const pick = $('#charsBody').querySelector('[data-pick]');
-    if (pick) pick.onclick = () => (Prof.select(pick.dataset.pick), (charPreview = null), renderChars(), toast('Karakterin değişti.'));
+    if (pick) pick.onclick = () => (Prof.select(pick.dataset.pick), (charPreview = null), renderChars(), Fx.mvHop($('#charsBody .ch-stage model-viewer')), toast('Karakterin değişti.'));
     const buy = $('#charsBody').querySelector('[data-buy]');
     if (buy) buy.onclick = async () => {
       const ch = Chars.byId(buy.dataset.buy);
